@@ -5,6 +5,10 @@
     {
       "source": "/roland_aira_compact_t_8_beat_machine_emulator.html",
       "destination": "/index.html"
+    },
+    {
+      "source": "/roland_aira_compact_t_8_beat_machine_emulator",
+      "destination": "/index.html"
     }
   ]
 }
