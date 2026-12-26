@@ -1,0 +1,13 @@
+{
+  "name": "roland-t-8-emu",
+  "version": "1.0.2",
+  "private": true,
+  "description": "Roland AIRA Compact T-8 Beat Machine emulator — static Web Audio app",
+  "scripts": {
+    "build": "tailwindcss -i ./src/tailwind.css -o ./styles.css --content ./index.html --minify",
+    "dev": "npx serve ."
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.19"
+  }
+}
