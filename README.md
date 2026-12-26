@@ -12,7 +12,7 @@ The repo originally contained only `roland_aira_compact_t_8_beat_machine_emulato
 
 - `index.html` is now the entry point served at `/`.
 - `vercel.json` rewrites the old filename `/roland_aira_compact_t_8_beat_machine_emulator.html` to `/`, so previously shared links keep working.
-- Tailwind CSS is compiled into `styles.css` at build time (via `npm run build`) instead of loading `https://cdn.tailwindcss.com` at runtime — no CDN warning, faster loads, works offline.
+- Tailwind CSS is compiled into `styles.css` instead of loading `https://cdn.tailwindcss.com` at runtime — no CDN warning, faster loads, works offline, no build step needed on Vercel.
 - Added `favicon.svg` (removes the `favicon.ico` 404) and page metadata.
 
 ## Deploy to Vercel
@@ -21,18 +21,22 @@ This repo is connected to Vercel (`VisualLaser10New/roland-t-8-emu`). Pushing to
 
 ```bash
 git add .
-git commit -m "Fix Vercel root 404 and production build"
+git commit -m "Fix Vercel deployment"
 git push origin master
 ```
 
-Alternatively, drag-and-drop this folder into [Vercel](https://vercel.com/new) with framework preset **Other** (build command `npm run build`, output directory `.`).
+There is no `package.json`, install step, or build command — Vercel serves the folder as a static site. You can also drag-and-drop this folder into [Vercel](https://vercel.com/new) with framework preset **Other**.
 
 ## Local development
 
 ```bash
-npm install
-npm run build       # regenerate styles.css after changing HTML classes
-npx serve .         # or: python -m http.server 8000
+python -m http.server 8000
 ```
 
-Then open `http://localhost:3000` (or the port shown). Press **Space** to play.
+Then open `http://localhost:8000` and press **Space** to play.
+
+If you edit Tailwind utility classes in `index.html`, regenerate `styles.css` with:
+
+```bash
+npx --yes tailwindcss@3.4.19 -i ./src/tailwind.css -o ./styles.css --content ./index.html --minify
+```
