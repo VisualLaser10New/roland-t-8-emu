@@ -1,0 +1,4384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Roland AIRA Compact T-8 Beat Machine Emulator (FW v1.02)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonts: Inter + JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ======================== DESIGN TOKENS & CORE RESET ======================== */
+    :root {
+      --aira-green: #00e65b;
+      --aira-green-bright: #49ff90;
+      --aira-green-glow: rgba(0, 230, 91, 0.55);
+      --aira-amber: #ffb020;
+      --aira-red: #ff3b3b;
+      --chassis-top: #262b32;
+      --chassis-mid: #1c2026;
+      --chassis-bot: #14171c;
+      --panel-line: #343c46;
+      --text-main: #e6edf3;
+      --text-muted: #8b96a3;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(ellipse at 50% 0%, #1d2722 0%, #0d1013 48%, #07080a 100%);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Fallback utility styling in case CDN is slow */
+    .hidden { display: none !important; }
+    .app-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 12px 28px;
+    }
+    .studio-card {
+      background: rgba(19, 23, 28, 0.92);
+      border: 1px solid #2b333d;
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    /* ======================== HARDWARE SCROLL WRAPPER ======================== */
+    .t8-scroll-shell {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: visible;
+      padding: 6px 2px 14px;
+      scrollbar-width: thin;
+      scrollbar-color: #36414c transparent;
+    }
+    .t8-scroll-shell::-webkit-scrollbar { height: 7px; }
+    .t8-scroll-shell::-webkit-scrollbar-thumb {
+      background: #36414c;
+      border-radius: 999px;
+    }
+
+    .t8-assembly {
+      width: 100%;
+      min-width: 890px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    /* ======================== REAR & TOP I/O STRIPS ======================== */
+    .rear-sub-strip {
+      width: 97%;
+      margin: 0 auto 2px;
+      padding: 5px 20px;
+      background: linear-gradient(180deg, #0b0d10, #13161b);
+      border: 1px solid #272e37;
+      border-bottom: none;
+      border-radius: 10px 10px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #828e9b;
+      text-transform: uppercase;
+    }
+
+    .t8-rear-strip {
+      width: 98.5%;
+      margin: 0 auto;
+      padding: 5px 22px;
+      background: linear-gradient(180deg, #12151a, #1b2027);
+      border: 1px solid #2d353f;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #9aa6b2;
+      text-transform: uppercase;
+    }
+
+    .io-port {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: #8d98a5;
+    }
+    .io-jack {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #030405 38%, #6d7885 45%, #2b3138 78%, #0e1013 100%);
+      border: 1px solid #49525e;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9);
+    }
+    .io-jack.usb {
+      width: 18px;
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(180deg, #050607, #1c2128);
+      border: 1px solid #6b7682;
+    }
+
+    .io-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 2px 6px;
+      cursor: pointer;
+      color: #9aa6b2;
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+    .io-btn:hover {
+      border-color: rgba(0, 230, 91, 0.55);
+      background: rgba(0, 230, 91, 0.09);
+      color: #e6edf3;
+    }
+    .io-btn.active {
+      border-color: var(--aira-green);
+      color: var(--aira-green-bright);
+      background: rgba(0, 230, 91, 0.14);
+    }
+
+    .power-switch-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #1a1f25;
+      border: 1px solid #3c4652;
+      border-radius: 999px;
+      padding: 2px 9px;
+      color: #d6dee6;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .power-switch-btn:hover { border-color: var(--aira-green); }
+    .power-led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #2e3338;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    .power-led.on {
+      background: var(--aira-green);
+      box-shadow: 0 0 8px var(--aira-green);
+    }
+
+    .vol-wheel-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .vol-wheel {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 96px;
+      height: 7px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0b0d0f, #39424d);
+      border: 1px solid #485360;
+      outline: none;
+      cursor: pointer;
+    }
+    .vol-wheel::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #7d8996, #2b323a);
+      border: 1.5px solid var(--aira-green);
+      box-shadow: 0 0 8px rgba(0, 230, 91, 0.45);
+      cursor: pointer;
+    }
+
+    /* ======================== MAIN ROLAND T-8 CHASSIS ======================== */
+    .t8-chassis {
+      position: relative;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(255, 255, 255, 0.012) 0px,
+          rgba(255, 255, 255, 0.012) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        linear-gradient(175deg, var(--chassis-top) 0%, var(--chassis-mid) 52%, var(--chassis-bot) 100%);
+      border: 2px solid #353e49;
+      border-radius: 18px;
+      padding: 14px 16px 18px;
+      box-shadow:
+        0 28px 65px rgba(0, 0, 0, 0.72),
+        0 2px 0 rgba(255, 255, 255, 0.07) inset,
+        0 -4px 16px rgba(0, 0, 0, 0.6) inset;
+      transition: filter 0.3s ease;
+    }
+    .t8-chassis.powered-off .t8-faceplate {
+      filter: brightness(0.45) saturate(0.25);
+    }
+
+    /* Corner hex screws */
+    .screw {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #55606c, #1a1e23 70%);
+      border: 1px solid #0e1114;
+      pointer-events: none;
+    }
+    .screw::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 5px;
+      height: 1px;
+      background: #0d1012;
+      transform: translate(-50%, -50%) rotate(32deg);
+    }
+    .screw.tl { top: 8px; left: 8px; }
+    .screw.tr { top: 8px; right: 8px; }
+    .screw.bl { bottom: 8px; left: 8px; }
+    .screw.br { bottom: 8px; right: 8px; }
+
+    /* Brand Bar */
+    .t8-brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 12px 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid rgba(0, 230, 91, 0.28);
+    }
+    .roland-wordmark {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #f3f7fa;
+    }
+    .aira-badge {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--aira-green);
+      padding: 2px 7px;
+      border: 1px solid rgba(0, 230, 91, 0.45);
+      border-radius: 5px;
+      background: rgba(0, 230, 91, 0.08);
+    }
+    .model-badge {
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+    }
+    .model-sub {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      color: #8f9ba8;
+      text-transform: uppercase;
+    }
+    .hud-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #0d1014;
+      border: 1px solid #2c3540;
+      color: #9be8b8;
+      white-space: nowrap;
+    }
+
+    /* ======================== UPPER PANEL SECTIONS ======================== */
+    .t8-upper-grid {
+      display: grid;
+      grid-template-columns: 205px repeat(4, minmax(98px, 1fr)) 228px;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .t8-section {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      padding: 10px 8px 9px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(0,0,0,0.18));
+      border: 1px solid #303843;
+      border-radius: 12px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+    .t8-section-title {
+      width: 100%;
+      text-align: center;
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #a9b5c2;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(0, 230, 91, 0.35);
+      white-space: nowrap;
+    }
+    .t8-section-title.bass-title {
+      color: var(--aira-green-bright);
+      border-bottom-color: rgba(0, 230, 91, 0.65);
+    }
+
+    /* Smoked-Acrylic 4-Digit Red LED Display */
+    .led-display-bezel {
+      width: 100%;
+      height: 54px;
+      background: linear-gradient(180deg, #060708, #120709);
+      border: 2px solid #2b313a;
+      border-radius: 9px;
+      padding: 4px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        inset 0 3px 10px rgba(0, 0, 0, 0.95),
+        0 1px 0 rgba(255, 255, 255, 0.08);
+      position: relative;
+      overflow: hidden;
+    }
+    .led-display-bezel::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.09) 0%, transparent 45%);
+      pointer-events: none;
+    }
+    #ledSvg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Live Oscilloscope */
+    .scope-wrap {
+      width: 100%;
+      height: 36px;
+      background: #070a09;
+      border: 1px solid #24332a;
+      border-radius: 7px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.9);
+    }
+    #scopeCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ======================== ROTARY KNOBS ======================== */
+    .knob-unit {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: ns-resize;
+      touch-action: none;
+      position: relative;
+    }
+    .knob-dial-wrap {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .knob-dial-wrap.compact {
+      width: 50px;
+      height: 50px;
+    }
+    .knob-dial-wrap.big {
+      width: 62px;
+      height: 62px;
+    }
+    .knob-arc-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .knob-cap {
+      position: relative;
+      width: 66%;
+      height: 66%;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 34% 28%, #4d5764 0%, #242930 58%, #101317 100%);
+      border: 1.5px solid #0e1114;
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.72),
+        0 1px 1px rgba(255, 255, 255, 0.14) inset;
+      transition: transform 0.04s linear;
+    }
+    .knob-cap::before {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 50%;
+      width: 3px;
+      height: 36%;
+      border-radius: 2px;
+      background: var(--aira-green-bright);
+      box-shadow: 0 0 6px var(--aira-green);
+      transform: translateX(-50%);
+    }
+    .knob-cap.encoder::before {
+      background: #ffb020;
+      box-shadow: 0 0 6px #ffb020;
+    }
+    .knob-cap.knob-bass::before {
+      background: #49ff90;
+    }
+    .knob-label {
+      font-size: 7.5px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: #b4c0cc;
+      text-align: center;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .knob-unit:hover .knob-label {
+      color: var(--aira-green-bright);
+    }
+
+    /* Bass 3x2 knob grid */
+    .bass-knobs-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px 4px;
+      width: 100%;
+      justify-items: center;
+    }
+
+    /* ======================== HARDWARE BUTTONS ======================== */
+    .hw-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      width: 100%;
+      min-height: 30px;
+      padding: 4px 5px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, #323942 0%, #1d2228 100%);
+      border: 1px solid #0e1114;
+      border-top-color: #4b5563;
+      box-shadow:
+        0 3px 0 #0a0c0e,
+        0 4px 8px rgba(0, 0, 0, 0.55);
+      color: #c8d2dc;
+      font-family: var(--font-sans);
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 0.05s, box-shadow 0.05s, border-color 0.12s, color 0.12s;
+    }
+    .hw-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #0a0c0e, 0 2px 4px rgba(0, 0, 0, 0.6);
+    }
+    .hw-btn .btn-led {
+      width: 18px;
+      height: 4px;
+      border-radius: 999px;
+      background: #14181d;
+      border: 1px solid #0b0d10;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
+      transition: background 0.1s, box-shadow 0.1s;
+    }
+
+    .hw-btn.led-green {
+      color: #e9fff1;
+      border-color: rgba(0, 230, 91, 0.55);
+    }
+    .hw-btn.led-green .btn-led {
+      background: var(--aira-green);
+      box-shadow: 0 0 8px var(--aira-green), 0 0 14px rgba(0, 230, 91, 0.6);
+    }
+    .hw-btn.led-green-dim .btn-led {
+      background: #0d5e2f;
+      box-shadow: 0 0 4px rgba(0, 230, 91, 0.3);
+    }
+    .hw-btn.led-amber {
+      color: #fff6e0;
+      border-color: rgba(255, 176, 32, 0.65);
+    }
+    .hw-btn.led-amber .btn-led {
+      background: var(--aira-amber);
+      box-shadow: 0 0 8px var(--aira-amber);
+    }
+    .hw-btn.led-red {
+      color: #ffecec;
+      border-color: rgba(255, 59, 59, 0.7);
+    }
+    .hw-btn.led-red .btn-led {
+      background: var(--aira-red);
+      box-shadow: 0 0 9px var(--aira-red);
+    }
+    .hw-btn.is-muted {
+      color: #8b95a0;
+      opacity: 0.78;
+    }
+    .hw-btn.is-muted .btn-led {
+      background: #3d1d1d;
+      animation: blinkMute 0.65s steps(2, start) infinite;
+    }
+
+    @keyframes blinkMute {
+      0%, 100% { background: #302121; box-shadow: none; }
+      50% { background: var(--aira-amber); box-shadow: 0 0 7px var(--aira-amber); }
+    }
+    @keyframes blinkGreen {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+    @keyframes blinkRed {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.28; }
+    }
+    .blink-green .btn-led { animation: blinkGreen 0.45s steps(2, start) infinite; }
+    .blink-red .btn-led { animation: blinkRed 0.45s steps(2, start) infinite; }
+
+    /* Quick FX buttons */
+    .fx-quick-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      width: 100%;
+    }
+    .hw-btn.mini {
+      min-height: 22px;
+      padding: 2px 4px;
+      font-size: 7px;
+      flex-direction: row;
+      gap: 4px;
+    }
+    .hw-btn.mini .btn-led {
+      width: 8px;
+      height: 4px;
+    }
+
+    /* ======================== KEYBOARD HINT BADGES ======================== */
+    .kb-hint {
+      position: absolute;
+      top: -5px;
+      right: -4px;
+      display: none;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: #0c1218;
+      border: 1px solid #49ff90;
+      color: #49ff90;
+      font-family: var(--font-mono);
+      font-size: 7.5px;
+      font-weight: 700;
+      line-height: 1.1;
+      z-index: 5;
+      pointer-events: none;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+    .t8-chassis.show-keys .kb-hint {
+      display: inline-block;
+    }
+
+    /* ======================== BOTTOM 16-STEP SEQUENCER DECK ======================== */
+    .t8-sequencer-deck {
+      margin-top: 12px;
+      padding: 10px 12px 12px;
+      background: linear-gradient(180deg, #14181d, #0e1115);
+      border: 1px solid #2c343e;
+      border-radius: 13px;
+      box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
+    }
+    .seq-top-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 9px;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #93a0ad;
+      text-transform: uppercase;
+    }
+
+    /* Staggered T-8 Mini-Piano 16-Key Grid */
+    .t8-keys-grid {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(22, 1fr);
+      grid-template-rows: 52px 54px;
+      gap: 5px 4px;
+      padding: 4px 2px;
+    }
+    .seq-key {
+      position: relative;
+      border-radius: 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 3px 5px;
+      cursor: pointer;
+      touch-action: manipulation;
+      border: 1px solid #0b0d10;
+      transition: transform 0.05s, border-color 0.1s, box-shadow 0.1s;
+    }
+    .seq-key:active {
+      transform: translateY(2px);
+    }
+    .seq-key.white-key {
+      background: linear-gradient(180deg, #3c444f 0%, #272d35 100%);
+      border-top-color: #5b6675;
+      box-shadow: 0 3px 0 #0b0d10, 0 5px 10px rgba(0, 0, 0, 0.55);
+      color: #dce4ec;
+    }
+    .seq-key.black-key {
+      background: linear-gradient(180deg, #252a31 0%, #16191e 100%);
+      border-top-color: #424b57;
+      box-shadow: 0 3px 0 #08090b, 0 5px 10px rgba(0, 0, 0, 0.65);
+      color: #c2ccd6;
+    }
+    .seq-key.fn-key {
+      background: linear-gradient(180deg, #283530 0%, #18211d 100%);
+      border-top-color: #3f6351;
+      box-shadow: 0 3px 0 #080a09, 0 5px 10px rgba(0, 0, 0, 0.6);
+      color: #b5e8ca;
+    }
+    .seq-key-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 8px;
+      font-weight: 700;
+      color: #8f9da9;
+    }
+    .seq-led {
+      width: 16px;
+      height: 5px;
+      border-radius: 999px;
+      background: #101317;
+      border: 1px solid #090b0d;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.9);
+      transition: background 0.06s, box-shadow 0.06s;
+    }
+    .seq-key-label {
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      line-height: 1.05;
+      text-align: center;
+    }
+    .seq-key-shift {
+      font-size: 6.4px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #ffb020;
+      opacity: 0.85;
+      line-height: 1;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* Active Step LED states */
+    .seq-key.step-on {
+      border-color: rgba(0, 230, 91, 0.65);
+    }
+    .seq-key.step-on .seq-led {
+      background: var(--aira-green);
+      box-shadow: 0 0 8px var(--aira-green), 0 0 14px rgba(0, 230, 91, 0.55);
+    }
+    .seq-key.step-accent {
+      border-color: rgba(255, 176, 32, 0.72);
+    }
+    .seq-key.step-accent .seq-led {
+      background: var(--aira-amber);
+      box-shadow: 0 0 8px var(--aira-amber);
+    }
+    .seq-key.step-sub .seq-key-top::after {
+      content: '✦';
+      color: #49ff90;
+      font-size: 7px;
+      margin-left: 2px;
+    }
+    .seq-key.step-slide {
+      box-shadow: 0 3px 0 #0b0d10, inset 0 0 0 1px rgba(56, 189, 248, 0.75);
+    }
+    .seq-key.step-playhead {
+      border-color: #ffffff !important;
+      box-shadow: 0 0 14px rgba(255, 59, 59, 0.55), 0 3px 0 #0b0d10 !important;
+    }
+    .seq-key.step-playhead .seq-led {
+      background: var(--aira-red) !important;
+      box-shadow: 0 0 10px var(--aira-red) !important;
+    }
+    .seq-key.step-beyond {
+      opacity: 0.42;
+    }
+    .seq-key.step-loop {
+      border-color: #38bdf8 !important;
+    }
+    .seq-key.step-loop .seq-led {
+      background: #38bdf8 !important;
+      box-shadow: 0 0 9px #38bdf8 !important;
+    }
+    .seq-key.step-edit-cur {
+      border-color: #fde047 !important;
+      box-shadow: 0 0 12px rgba(253, 224, 71, 0.45), 0 3px 0 #0b0d10 !important;
+    }
+
+    /* Linear 1-16 Overview Strip */
+    .linear-step-strip {
+      display: grid;
+      grid-template-columns: repeat(16, 1fr);
+      gap: 4px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #242c35;
+    }
+    .lin-step {
+      height: 24px;
+      border-radius: 5px;
+      background: #171c22;
+      border: 1px solid #2a333d;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      font-weight: 700;
+      color: #6b7885;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.08s, border-color 0.08s;
+    }
+    .lin-step.beat-start {
+      border-top: 2px solid #59697a;
+    }
+    .lin-step.on {
+      background: rgba(0, 230, 91, 0.22);
+      border-color: rgba(0, 230, 91, 0.65);
+      color: #d8ffea;
+    }
+    .lin-step.acc {
+      background: rgba(255, 176, 32, 0.26);
+      border-color: rgba(255, 176, 32, 0.72);
+      color: #fff0cb;
+    }
+    .lin-step.tie {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #bae6fd;
+    }
+    .lin-step.playhead {
+      background: rgba(255, 59, 59, 0.35) !important;
+      border-color: #ff5b5b !important;
+      color: #fff !important;
+    }
+    .lin-step.beyond { opacity: 0.32; }
+
+    /* ======================== KEYCAPS, DRAWERS & TOAST ======================== */
+    .kbd-pill {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: #1f252c;
+      border: 1px solid #3c4652;
+      border-bottom-width: 2px;
+      color: #e6edf3;
+    }
+    .menu-grid-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 8px 9px;
+      border-radius: 9px;
+      background: rgba(11, 14, 17, 0.9);
+      border: 1px solid #283039;
+      transition: border-color 0.15s;
+    }
+    .menu-grid-item:hover {
+      border-color: rgba(0, 230, 91, 0.45);
+    }
+    .menu-grid-item.active-item {
+      border-color: var(--aira-green);
+      box-shadow: 0 0 10px rgba(0, 230, 91, 0.18);
+    }
+    .menu-val-btn {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #1b2229;
+      border: 1px solid #353f4b;
+      color: #e6edf3;
+      cursor: pointer;
+    }
+    .menu-val-btn:hover {
+      border-color: var(--aira-green);
+      color: var(--aira-green-bright);
+    }
+
+    #toastBox {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(12, 16, 20, 0.95);
+      border: 1px solid rgba(0, 230, 91, 0.6);
+      color: #e8fff0;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 9999;
+      max-width: 92vw;
+      text-align: center;
+    }
+    #toastBox.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- ======================== TOP UTILITY BAR ======================== -->
+    <div class="studio-card p-3 mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#00e65b]"></div>
+        <div>
+          <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white leading-tight">
+            Roland AIRA Compact T-8 Beat Machine
+          </h1>
+          <p class="text-[11px] text-slate-400 leading-tight">
+            FW v1.02 • TR-909 / 808 / 606 + TB-303 Pure Web Audio Engine • Press <span class="kbd-pill">Space</span> to Play
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="toggleKeysBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 transition">
+          ⌨ Key Map
+        </button>
+        <button id="toggleMenuBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-emerald-500/20 text-emerald-300 border border-slate-700 hover:border-emerald-500/40 transition">
+          Menu (v1.02)
+        </button>
+        <button id="toggleAudioRecBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-rose-500/20 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-500/40 transition flex items-center gap-1.5">
+          <span id="audioRecDot" class="w-2 h-2 rounded-full bg-slate-500 inline-block"></span>
+          <span id="audioRecLbl">Rec WAV</span>
+        </button>
+        <button id="toggleMidiBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          MIDI
+        </button>
+        <button id="exportBankBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          Export
+        </button>
+        <label class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+          Import
+          <input id="importBankInput" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="toggleManualBtn" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition">
+          Manual
+        </button>
+      </div>
+    </div>
+
+    <!-- ======================== ROLAND T-8 HARDWARE UNIT ======================== -->
+    <div class="t8-scroll-shell">
+      <div class="t8-assembly">
+
+        <!-- Real T-8 Rear Panel Strip -->
+        <div class="rear-sub-strip">
+          <div class="flex items-center gap-4">
+            <button id="powerBtn" class="power-switch-btn" title="Power On / Off">
+              <span id="powerLed" class="power-led on"></span>
+              <span>POWER</span>
+            </button>
+            <span class="flex items-center gap-1.5" title="Rechargeable Li-ion battery status (approx. 4.5h)">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block shadow-[0_0_5px_#00e65b]"></span>
+              <span id="batteryLbl">CHG 100%</span>
+            </span>
+          </div>
+          <div class="flex items-center gap-4">
+            <div class="io-port" title="USB Type-C (Class-compliant Audio & MIDI)"><span class="io-jack usb"></span>USB-C (AUDIO / MIDI)</div>
+            <div class="io-port" title="3.5mm TRS MIDI IN"><span class="io-jack"></span>MIDI IN</div>
+            <div class="io-port" title="3.5mm TRS MIDI OUT"><span class="io-jack"></span>MIDI OUT</div>
+          </div>
+          <div style="font-family: var(--font-mono); font-size: 7.5px; color: #6f7c88;">FW v1.02 • 188×106×36.2 mm</div>
+        </div>
+
+        <!-- Real T-8 Top Edge Strip -->
+        <div class="t8-rear-strip">
+          <div class="flex items-center gap-3.5">
+            <div class="io-port" title="3.5mm Mono SYNC IN (1–24 PPQ)"><span class="io-jack"></span>SYNC IN</div>
+            <div class="io-port" title="3.5mm Mono SYNC OUT (1–24 PPQ)"><span class="io-jack"></span>SYNC OUT</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button id="mixInBtn" class="io-port io-btn" title="MIX IN (3.5mm Stereo) — Click to load a looping audio track (duckable via SCdG → USB/MIX)">
+              <span class="io-jack"></span><span id="mixInLbl">MIX IN</span>
+            </button>
+            <button id="mixInStopBtn" class="hidden io-btn" style="color:#fda4af; border-color:rgba(244,63,94,0.45);" title="Stop MIX IN audio">■</button>
+            <input id="mixInFileInput" type="file" accept="audio/*" class="hidden" />
+            <div class="io-port" title="Shared 3.5mm Stereo MIX OUT / Headphones Jack"><span class="io-jack"></span>MIX OUT / PHONES</div>
+          </div>
+          <div class="vol-wheel-wrap">
+            <span>VOLUME</span>
+            <input id="masterVolSlider" class="vol-wheel" type="range" min="0" max="1" step="0.01" value="0.78" title="Master Output Volume" />
+          </div>
+        </div>
+
+        <!-- Main Matte-Charcoal Chassis -->
+        <div id="t8Chassis" class="t8-chassis">
+          <span class="screw tl"></span>
+          <span class="screw tr"></span>
+          <span class="screw bl"></span>
+          <span class="screw br"></span>
+
+          <div class="t8-faceplate">
+
+            <!-- Brand Header & Live Status Strip -->
+            <div class="t8-brand-bar">
+              <div class="flex items-center gap-2.5">
+                <span class="roland-wordmark">Roland</span>
+                <span class="aira-badge">AIRA COMPACT</span>
+                <span class="model-badge">T-8</span>
+                <span class="model-sub">Beat Machine</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="hud-chip" id="hudPattern">1-01</span>
+                <span class="hud-chip" id="hudInst">BD</span>
+                <span class="hud-chip" id="hudPage">1-16 / 16</span>
+                <span class="hud-chip" id="hudFx" style="color:#fcd34d; border-color:#4b3f1e;">SAW · SC</span>
+              </div>
+            </div>
+
+            <!-- Upper Panel: 6 Hardware Sections -->
+            <div class="t8-upper-grid">
+
+              <!-- 1. DISPLAY, ENCODER, FX & TRANSPORT -->
+              <div class="t8-section">
+                <div class="t8-section-title">Master / FX / Transport</div>
+
+                <div class="led-display-bezel" title="4-Digit 7-Segment Red LED Display">
+                  <svg id="ledSvg" viewBox="0 0 184 52" aria-label="T-8 LED Display"></svg>
+                </div>
+
+                <div class="scope-wrap" title="Master Audio Output Oscilloscope">
+                  <canvas id="scopeCanvas"></canvas>
+                </div>
+
+                <div class="grid grid-cols-3 gap-1 w-full items-start mt-0.5">
+                  <div class="knob-unit" id="knobTempo" data-param="tempo" data-label="VALUE">
+                    <div class="knob-dial-wrap big">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap encoder"></div>
+                    </div>
+                    <div class="knob-label">TEMPO/VAL</div>
+                    <span class="kb-hint">←/→</span>
+                  </div>
+                  <div class="knob-unit" id="knobDelay" data-param="delayAmt" data-label="DELAY">
+                    <div class="knob-dial-wrap compact">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap"></div>
+                    </div>
+                    <div class="knob-label">DELAY</div>
+                  </div>
+                  <div class="knob-unit" id="knobReverb" data-param="reverbAmt" data-label="REVERB">
+                    <div class="knob-dial-wrap compact">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap"></div>
+                    </div>
+                    <div class="knob-label">REVERB</div>
+                  </div>
+                </div>
+
+                <div class="fx-quick-row">
+                  <button id="btnQuickOD" class="hw-btn mini" title="Toggle Overdrive (OdOn) for selected part">
+                    <span class="btn-led"></span>OD
+                  </button>
+                  <button id="btnQuickSC" class="hw-btn mini" title="Toggle Sidechain (SC) ducking/gating">
+                    <span class="btn-led"></span>SC
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5 w-full">
+                  <button id="btnShift" class="hw-btn" title="Hold Shift (or tap I to lock/unlock Shift)">
+                    <span class="btn-led"></span>SHIFT
+                    <span class="kb-hint">I</span>
+                  </button>
+                  <button id="btnPattern" class="hw-btn" title="Pattern Select (O) • Hold + 1-4 Bank, 10 OD, 11 Wave, 12 SC, 14-16 Reload • SHIFT = Step Loop">
+                    <span class="btn-led"></span>PATTERN
+                    <span class="kb-hint">O</span>
+                  </button>
+                  <button id="btnPlay" class="hw-btn" title="Play / Stop (Space)">
+                    <span class="btn-led"></span>PLAY
+                    <span class="kb-hint">SPC</span>
+                  </button>
+                  <button id="btnRec" class="hw-btn" title="Record Enable (P) — Live REC or Step Edit in KYBD">
+                    <span class="btn-led"></span>REC
+                    <span class="kb-hint">P</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 2. BASS DRUM (TR-909) -->
+              <div class="t8-section">
+                <div class="t8-section-title">Bass Drum</div>
+                <div class="knob-unit" id="knobBdLevel" data-param="bdLevel" data-label="LEVEL">
+                  <div class="knob-dial-wrap compact">
+                    <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                    <div class="knob-cap"></div>
+                  </div>
+                  <div class="knob-label">LEVEL</div>
+                </div>
+                <div class="knob-unit" id="knobBdTune" data-param="bdTune" data-label="TUNE">
+                  <div class="knob-dial-wrap compact">
+                    <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                    <div class="knob-cap"></div>
+                  </div>
+                  <div id="lblBdTune" class="knob-label">TUNE</div>
+                </div>
+                <div class="flex flex-col gap-1.5 w-full">
+                  <button id="btnBdDecay" class="hw-btn" title="Toggle BD TUNE knob to edit DECAY (1)">
+                    <span class="btn-led"></span>DECAY
+                    <span class="kb-hint">1</span>
+                  </button>
+                  <button id="btnInstBD" class="hw-btn" data-inst="bd" title="TR-909 Bass Drum (Q) • SHIFT = Mute • Menu: AtK">
+                    <span class="btn-led"></span>BD
+                    <span class="kb-hint">Q</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 3. SNARE DRUM (TR-606) -->
+              <div class="t8-section">
+                <div class="t8-section-title">Snare Drum</div>
+                <div class="knob-unit" id="knobSdLevel" data-param="sdLevel" data-label="LEVEL">
+                  <div class="knob-dial-wrap compact">
+                    <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                    <div class="knob-cap"></div>
+                  </div>
+                  <div class="knob-label">LEVEL</div>
+                </div>
+                <div class="knob-unit" id="knobSdTune" data-param="sdTune" data-label="TUNE">
+                  <div class="knob-dial-wrap compact">
+                    <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                    <div class="knob-cap"></div>
+                  </div>
+                  <div id="lblSdTune" class="knob-label">TUNE</div>
+                </div>
+                <div class="flex flex-col gap-1.5 w-full">
+                  <button id="btnSdDecay" class="hw-btn" title="Toggle SD TUNE knob to edit DECAY (2)">
+                    <span class="btn-led"></span>DECAY
+                    <span class="kb-hint">2</span>
+                  </button>
+                  <button id="btnInstSD" class="hw-btn" data-inst="sd" title="TR-606 Snare Drum (W) • SHIFT = Mute • Menu: SnPy">
+                    <span class="btn-led"></span>SD
+                    <span class="kb-hint">W</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 4. TOM / HAND CLAP -->
+              <div class="t8-section">
+                <div class="t8-section-title">Tom / Clap</div>
+                <div class="knob-unit" id="knobTcLevel" data-param="tcLevel" data-label="LEVEL">
+                  <div class="knob-dial-wrap compact">
+                    <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                    <div class="knob-cap"></div>
+                  </div>
+                  <div class="knob-label">LEVEL</div>
+                </div>
+                <div class="knob-unit" id="knobTcTune" data-param="tomTune" data-label="TUNE">
+                  <div class="knob-dial-wrap compact">
+                    <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                    <div class="knob-cap"></div>
+                  </div>
+                  <div id="lblTcTune" class="knob-label">TUNE</div>
+                </div>
+                <div class="flex flex-col gap-1.5 w-full">
+                  <button id="btnInstCP" class="hw-btn" data-inst="cp" title="TR-808 Clap / Noise Tom / TR-606 High Tom (E) • Menu: CLAP, CoIr">
+                    <span class="btn-led"></span><span id="btnCpTxt">CLAP</span>
+                    <span class="kb-hint">E</span>
+                  </button>
+                  <button id="btnInstTOM" class="hw-btn" data-inst="tom" title="TR-808 Low Tom (tON1) / TR-606 Low Tom (tON2) (R) • Menu: tON, CoIr">
+                    <span class="btn-led"></span><span id="btnTomTxt">TOM</span>
+                    <span class="kb-hint">R</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 5. HI-HAT (TR-606) -->
+              <div class="t8-section">
+                <div class="t8-section-title">Hi-Hat</div>
+                <div class="knob-unit" id="knobHhLevel" data-param="hhLevel" data-label="LEVEL">
+                  <div class="knob-dial-wrap compact">
+                    <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                    <div class="knob-cap"></div>
+                  </div>
+                  <div class="knob-label">LEVEL</div>
+                </div>
+                <div class="knob-unit" id="knobHhDecay" data-param="chDecay" data-label="DECAY">
+                  <div class="knob-dial-wrap compact">
+                    <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                    <div class="knob-cap"></div>
+                  </div>
+                  <div id="lblHhDecay" class="knob-label">DECAY</div>
+                </div>
+                <div class="flex flex-col gap-1.5 w-full">
+                  <button id="btnInstCH" class="hw-btn" data-inst="ch" title="TR-606 Closed Hi-Hat (T) • Chokes Open Hat">
+                    <span class="btn-led"></span>CLOSED
+                    <span class="kb-hint">T</span>
+                  </button>
+                  <button id="btnInstOH" class="hw-btn" data-inst="oh" title="TR-606 Open Hi-Hat (Y) • Menu: OHtP Tempo Sync">
+                    <span class="btn-led"></span>OPEN
+                    <span class="kb-hint">Y</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 6. TB-303 BASS SECTION -->
+              <div class="t8-section">
+                <div class="t8-section-title bass-title">Bass (TB-303)</div>
+
+                <div class="bass-knobs-grid">
+                  <div class="knob-unit" id="knobBassPitch" data-param="bassPitch" data-label="PITCH">
+                    <div class="knob-dial-wrap compact">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap knob-bass"></div>
+                    </div>
+                    <div class="knob-label">PITCH</div>
+                  </div>
+                  <div class="knob-unit" id="knobBassDecay" data-param="bassDecay" data-label="DECAY">
+                    <div class="knob-dial-wrap compact">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap knob-bass"></div>
+                    </div>
+                    <div class="knob-label">DECAY</div>
+                  </div>
+                  <div class="knob-unit" id="knobBassCutoff" data-param="bassCutoff" data-label="CUTOFF">
+                    <div class="knob-dial-wrap compact">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap knob-bass"></div>
+                    </div>
+                    <div class="knob-label">CUTOFF</div>
+                    <span class="kb-hint">[ ]</span>
+                  </div>
+                  <div class="knob-unit" id="knobBassReso" data-param="bassReso" data-label="RESO">
+                    <div class="knob-dial-wrap compact">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap knob-bass"></div>
+                    </div>
+                    <div class="knob-label">RESO</div>
+                    <span class="kb-hint">9/0</span>
+                  </div>
+                  <div class="knob-unit" id="knobBassEnvMod" data-param="bassEnvMod" data-label="ENV MOD">
+                    <div class="knob-dial-wrap compact">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap knob-bass"></div>
+                    </div>
+                    <div class="knob-label">ENV MOD</div>
+                    <span class="kb-hint">-/=</span>
+                  </div>
+                  <div class="knob-unit" id="knobBassLevel" data-param="bassLevel" data-label="LEVEL">
+                    <div class="knob-dial-wrap compact">
+                      <svg class="knob-arc-svg" viewBox="0 0 60 60"></svg>
+                      <div class="knob-cap knob-bass"></div>
+                    </div>
+                    <div class="knob-label">LEVEL</div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-3 gap-1.5 w-full mt-1">
+                  <button id="btnKybd" class="hw-btn" title="Live Bass Keyboard (K) • Hold + Step to Edit • Hold + SLIDE for Tie">
+                    <span class="btn-led"></span>KYBD
+                    <span class="kb-hint">K</span>
+                  </button>
+                  <button id="btnAccent" class="hw-btn" title="Accent Mode (L) • Hold Step + ACCENT edits Vel/Slide/Tie • SCdG Target: FX / ⇧=USB">
+                    <span class="btn-led"></span>ACCENT
+                    <span class="kb-hint">L</span>
+                  </button>
+                  <button id="btnInstBASS" class="hw-btn" data-inst="bass" title="TB-303 Bass Part (U) • SHIFT = Mute • PATTERN + Step 11 = SAW/Sqr">
+                    <span class="btn-led"></span>BASS
+                    <span class="kb-hint">U</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Bottom 16-Step Sequencer & Mini-Piano Keyboard Deck -->
+            <div class="t8-sequencer-deck">
+              <div class="seq-top-meta">
+                <span id="seqModeCaption">STEP SEQUENCER • HOLD INST + STEP = SUB-STEP • HOLD STEP + VALUE = PROB / NOTE</span>
+                <span style="color:#49ff90;">SHIFT + STEP = EXIT / ENTER / SHUFFLE / LAST / FILL / RND / CLR / MENU / WRITE</span>
+              </div>
+
+              <!-- 16 Staggered Piano-Style Buttons -->
+              <div id="t8KeysGrid" class="t8-keys-grid"></div>
+
+              <!-- Linear 1–16 Readout Strip -->
+              <div id="linearStepStrip" class="linear-step-strip" aria-label="Linear 1 to 16 step overview"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ======================== COLLAPSIBLE v1.02 MENU & TONE INSPECTOR ======================== -->
+    <div id="menuDrawer" class="hidden mt-3 studio-card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-700/70">
+        <div>
+          <h3 class="text-sm font-bold text-emerald-400">Complete T-8 v1.02 Hardware Menu &amp; Per-Part Tone Inspector</h3>
+          <p class="text-[11px] text-slate-400">
+            Active Part: <strong id="menuActiveInstLbl" class="text-white">BD (TR-909 BD)</strong> •
+            Click −/+ (hold Shift for ×5). Every item also runs on the 7-segment display via <span class="kbd-pill">SHIFT</span> + <span class="kbd-pill">/</span>.
+          </p>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] text-slate-400">SCdG Target:</span>
+          <button id="scTargetFxBtn" class="px-2 py-1 rounded text-[10px] font-bold bg-slate-800 border border-slate-700 text-slate-300">FX (ACC)</button>
+          <button id="scTargetUsbBtn" class="px-2 py-1 rounded text-[10px] font-bold bg-slate-800 border border-slate-700 text-slate-300">USB/MIX</button>
+          <button id="closeMenuBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-300">Close</button>
+        </div>
+      </div>
+      <div id="menuInspectorGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 text-xs"></div>
+    </div>
+
+    <!-- ======================== COLLAPSIBLE MIDI DRAWER ======================== -->
+    <div id="midiDrawer" class="hidden mt-3 studio-card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h3 class="text-sm font-bold text-emerald-400">Web MIDI Integration (Official T-8 v1.02 Spec)</h3>
+          <p class="text-xs text-slate-400">Supports USB/TRS MIDI controllers, clock out (24 PPQ), Thru, Start/Stop, and Program Change. Configure in Menu (<code>r.Ch</code>, <code>b.Ch</code>, <code>Pc.Ch</code>, <code>tXPc</code>, <code>rXPc</code>, <code>SYnC</code>, <code>thrv</code>, <code>cLk</code>).</p>
+        </div>
+        <button id="connectMidiBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 transition">
+          Enable Web MIDI
+        </button>
+      </div>
+      <div id="midiStatus" class="text-xs font-mono text-slate-300 bg-black/40 border border-slate-800 rounded-lg p-2.5">
+        Status: Idle — Ch 10 Drums (35/36 BD, 38/40 SD, 48/50/39 CLAP, 45/47 TOM, 42/44 CH, 46 OH) | Ch 2 Bass (12–96) | Ch 16 Program Change
+      </div>
+    </div>
+
+    <!-- ======================== COLLAPSIBLE MANUAL & SHORTCUTS ======================== -->
+    <div id="manualDrawer" class="hidden mt-3 studio-card p-4 text-xs text-slate-300">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-700/70">
+        <h3 class="text-sm font-bold text-emerald-400">Keyboard Mapping &amp; Official T-8 v1.02 Shortcuts</h3>
+        <button id="closeManualBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs">Close</button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <h4 class="font-bold text-emerald-400 uppercase tracking-wider mb-2">Transport &amp; Parts</h4>
+          <ul class="space-y-1.5">
+            <li><span class="kbd-pill">Space</span> Play / Stop</li>
+            <li><span class="kbd-pill">I</span> (or hold <span class="kbd-pill">Shift</span>) SHIFT modifier</li>
+            <li><span class="kbd-pill">O</span> PATTERN • <span class="kbd-pill">P</span> REC • <span class="kbd-pill">K</span> KYBD • <span class="kbd-pill">L</span> ACCENT</li>
+            <li><span class="kbd-pill">1</span> BD Decay toggle • <span class="kbd-pill">2</span> SD Decay toggle</li>
+            <li><span class="kbd-pill">Q</span> BD • <span class="kbd-pill">W</span> SD • <span class="kbd-pill">E</span> CLAP • <span class="kbd-pill">R</span> TOM</li>
+            <li><span class="kbd-pill">T</span> CLOSED HAT • <span class="kbd-pill">Y</span> OPEN HAT • <span class="kbd-pill">U</span> BASS</li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-bold text-emerald-400 uppercase tracking-wider mb-2">16-Step Piano Keys &amp; Knobs</h4>
+          <ul class="space-y-1.5">
+            <li><strong>White (1,3,5,6,8,10,12,13):</strong> <span class="kbd-pill">Z</span> <span class="kbd-pill">X</span> <span class="kbd-pill">C</span> <span class="kbd-pill">V</span> <span class="kbd-pill">B</span> <span class="kbd-pill">N</span> <span class="kbd-pill">M</span> <span class="kbd-pill">,</span></li>
+            <li><strong>Black (2,4,7,9,11):</strong> <span class="kbd-pill">S</span> <span class="kbd-pill">D</span> <span class="kbd-pill">G</span> <span class="kbd-pill">H</span> <span class="kbd-pill">J</span></li>
+            <li><strong>OCT-/OCT+/SLIDE (14–16):</strong> <span class="kbd-pill">.</span> <span class="kbd-pill">/</span> <span class="kbd-pill">;</span></li>
+            <li><span class="kbd-pill">←</span>/<span class="kbd-pill">→</span> Value Encoder / Tempo (Shift ×5)</li>
+            <li><span class="kbd-pill">[</span>/<span class="kbd-pill">]</span> Cutoff • <span class="kbd-pill">9</span>/<span class="kbd-pill">0</span> Reso • <span class="kbd-pill">-</span>/<span class="kbd-pill">=</span> Env Mod</li>
+            <li><strong>Double-click any knob</strong> to reset to default!</li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="font-bold text-emerald-400 uppercase tracking-wider mb-2">Hardware Combos</h4>
+          <ul class="space-y-1.5">
+            <li><strong>Mute Part:</strong> <span class="kbd-pill">SHIFT</span> + any part button</li>
+            <li><strong>Sub-Step / Flam:</strong> Hold part + step (cycles <code>1_2 → 1_3 → 1_4 → FLAn</code>)</li>
+            <li><strong>Step Prob / Note:</strong> Hold step + turn <code>TEMPO/VAL</code></li>
+            <li><strong>Step Vel/Acc/Slide:</strong> Hold step + press <code>ACCENT</code></li>
+            <li><strong>PATTERN + Step:</strong> 1–4 Bank • 10 <code>OdOn</code> • 11 <code>bLAv</code> • 12 <code>SC</code> • 14–16 Reload</li>
+            <li><strong>Sound Alternates:</strong> <code>CLAP</code> (<code>CP</code>/<code>hnt</code>/<code>htON</code>) • <code>tON</code> (<code>tON1</code>/<code>tON2</code>) • <code>bLAv</code> (<code>SAw</code>/<code>Sqr</code>)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Non-blocking Toast Message Box -->
+  <div id="toastBox" role="status" aria-live="polite"></div>
+
+  <!-- ======================== COMPLETE SELF-CONTAINED ENGINE ======================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // -------------------- CONSTANTS & OFFICIAL T-8 v1.02 DATA --------------------
+      const STORAGE_KEY = 'roland_t8_aira_v102_state';
+      const RHYTHM_INSTS = ['bd', 'sd', 'tom', 'cp', 'ch', 'oh'];
+      const INST_LIST = ['bd', 'sd', 'tom', 'cp', 'ch', 'oh', 'bass'];
+      const INST_UPPER = { bd: 'BD', sd: 'SD', tom: 'TOM', cp: 'CLAP', ch: 'CH', oh: 'OH', bass: 'BASS' };
+      const INST_SHORT = { bd: 'bd  ', sd: 'Sd  ', tom: 'tON ', cp: 'CLAP', ch: 'CH  ', oh: 'OH  ', bass: 'bASS' };
+      const REAL_INST_MODELS = {
+        bd: 'TR-909 BD', sd: 'TR-606 SD', tom: 'TR-808 LT (tON1)',
+        cp: 'TR-808 Clap (CP)', ch: 'TR-606 CH', oh: 'TR-606 OH', bass: 'TB-303'
+      };
+      const SUB_STEP_MODES = ['OFF', '1_2', '1_3', '1_4', 'FLAn'];
+      const CLAP_SOUNDS = ['CP', 'hnt', 'htON'];
+      const TOM_SOUNDS = ['tON1', 'tON2'];
+      const RHYTHM_SCALES = ['16', '32', '8-3', '16-3'];
+      const MIDI_SYNC_MODES = ['AUTO', 'Int', 'NIdI', 'USB'];
+      const SYNC_CLOCK_OPTIONS = [1, 2, 3, 4, 6, 8, 12, 24];
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const DELAY_SYNC_TABLE = [
+        { label: '1-32', mult: 0.125 },
+        { label: '1-16', mult: 0.25 },
+        { label: '16.d', mult: 0.375 },
+        { label: '1-8t', mult: 0.3333 },
+        { label: '1-8 ', mult: 0.5 },
+        { label: '8.d ', mult: 0.75 },
+        { label: '1-4t', mult: 0.6667 },
+        { label: '1-4 ', mult: 1.0 },
+        { label: '4.d ', mult: 1.5 },
+        { label: '1-2 ', mult: 2.0 }
+      ];
+
+      // Knob default values & display scaling for double-click reset & arc rendering
+      const KNOB_META = {
+        tempo:      { min: 40, max: 300, def: 124, fmt: v => v.toFixed(1) },
+        delayAmt:   { min: 0, max: 127, def: 34 },
+        reverbAmt:  { min: 0, max: 127, def: 26 },
+        bdLevel:    { min: 0, max: 127, def: 112 },
+        bdTune:     { min: 0, max: 127, def: 46 },
+        bdDecay:    { min: 0, max: 127, def: 68 },
+        sdLevel:    { min: 0, max: 127, def: 96 },
+        sdTune:     { min: 0, max: 127, def: 60 },
+        sdDecay:    { min: 0, max: 127, def: 56 },
+        tcLevel:    { min: 0, max: 127, def: 88 },
+        tomTune:    { min: 0, max: 127, def: 54 },
+        cpTune:     { min: 0, max: 127, def: 64 },
+        hhLevel:    { min: 0, max: 127, def: 84 },
+        chDecay:    { min: 0, max: 127, def: 34 },
+        ohDecay:    { min: 0, max: 127, def: 62 },
+        bassPitch:  { min: 0, max: 127, def: 64 },
+        bassDecay:  { min: 0, max: 127, def: 58 },
+        bassCutoff: { min: 0, max: 127, def: 54 },
+        bassReso:   { min: 0, max: 127, def: 74 },
+        bassEnvMod: { min: 0, max: 127, def: 86 },
+        bassLevel:  { min: 0, max: 127, def: 100 }
+      };
+
+      // Staggered 16-button T-8 mini-piano layout (grid out of 22 columns, 2 rows)
+      const STEP_BUTTON_DEFS = [
+        // Lower row (white keys + OCT-/OCT+/SLIDE aligned nicely)
+        { step: 0,  label: 'C',    shift: 'EXIT',     kb: 'Z', cls: 'white-key', col: '1 / span 2',  row: 2 },
+        { step: 2,  label: 'D',    shift: 'SHUF',     kb: 'X', cls: 'white-key', col: '3 / span 2',  row: 2 },
+        { step: 4,  label: 'E',    shift: '1-16',     kb: 'C', cls: 'white-key', col: '5 / span 2',  row: 2 },
+        { step: 5,  label: 'F',    shift: '17-32',    kb: 'V', cls: 'white-key', col: '7 / span 2',  row: 2 },
+        { step: 7,  label: 'G',    shift: 'FIL.P',    kb: 'B', cls: 'white-key', col: '9 / span 2',  row: 2 },
+        { step: 9,  label: 'A',    shift: 'RND.B',    kb: 'N', cls: 'white-key', col: '11 / span 2', row: 2 },
+        { step: 11, label: 'B',    shift: 'CLR.I',    kb: 'M', cls: 'white-key', col: '13 / span 2', row: 2 },
+        { step: 12, label: 'C',    shift: 'DELAY',    kb: ',', cls: 'white-key', col: '15 / span 2', row: 2 },
+        // Upper row (black keys)
+        { step: 1,  label: 'C#',   shift: 'ENTER',    kb: 'S', cls: 'black-key', col: '2 / span 2',  row: 1 },
+        { step: 3,  label: 'D#',   shift: 'LAST',     kb: 'D', cls: 'black-key', col: '4 / span 2',  row: 1 },
+        { step: 6,  label: 'F#',   shift: 'FIL.T',    kb: 'G', cls: 'black-key', col: '8 / span 2',  row: 1 },
+        { step: 8,  label: 'G#',   shift: 'RND.R',    kb: 'H', cls: 'black-key', col: '10 / span 2', row: 1 },
+        { step: 10, label: 'A#',   shift: 'CLR.A',    kb: 'J', cls: 'black-key', col: '12 / span 2', row: 1 },
+        // Rightmost 3 multifunction keys (14, 15, 16)
+        { step: 13, label: 'OCT-', shift: 'REVRB',    kb: '.', cls: 'fn-key',    col: '17 / span 2', row: 1 },
+        { step: 14, label: 'OCT+', shift: 'MENU',     kb: '/', cls: 'fn-key',    col: '19 / span 2', row: 1 },
+        { step: 15, label: 'SLID', shift: 'WRITE',    kb: ';', cls: 'fn-key',    col: '21 / span 2', row: 2 }
+      ];
+
+      // Official Roland T-8 Owner's Manual v1.02 Menu (46 items)
+      const MENU_ITEMS = [
+        { id: 'MUtE', desc: 'Mute Parts (Press Inst)' },
+        { id: 'GAIn', desc: 'Inst Gain (0–200)' },
+        { id: 'tUnE', desc: 'Inst Tune Offset (-128–127)' },
+        { id: 'dECY', desc: 'Inst Decay Offset (-128–127)' },
+        { id: 'PAn',  desc: 'Inst Pan (L64–C0–r63)' },
+        { id: 'AtK',  desc: 'TR-909 BD Attack (0–255)' },
+        { id: 'SnPy', desc: 'TR-606 SD Snappy (0–255)' },
+        { id: 'CoIr', desc: 'Tom Noise Color (-128–127)' },
+        { id: 'tON',  desc: 'Tom (tON1=808 LT / tON2=606 LT)' },
+        { id: 'CLAP', desc: 'Clap (CP / hnt / htON)' },
+        { id: 'OHtP', desc: 'Open Hat Tempo Sync (OFF/On)' },
+        { id: 'bLAv', desc: 'TB-303 Bass Wave (SAw/Sqr)' },
+        { id: 'rACC', desc: 'Rhythm Accent Strength (0–255)' },
+        { id: 'bACC', desc: 'Bass Accent Strength (0–255)' },
+        { id: 'PSYn', desc: 'Pattern Sync (OFF / OnCE / ALLy)' },
+        { id: 'rSCL', desc: 'Rhythm Scale (16/32/8-3/16-3)' },
+        { id: 'btrI', desc: 'Bass Triplet Grid (OFF/On)' },
+        { id: 'OdOn', desc: 'Overdrive On/Off per Inst' },
+        { id: 'Oddr', desc: 'Overdrive Drive (0–127)' },
+        { id: 'OdLv', desc: 'Overdrive Level per Inst' },
+        { id: 'dSyn', desc: 'Delay Tempo Sync (OFF/On)' },
+        { id: 'd.rSE',desc: 'Delay → Reverb Send (0–127)' },
+        { id: 'd.tIn',desc: 'Delay Time (Sync / ms)' },
+        { id: 'r.tIn',desc: 'Reverb Time (0–127)' },
+        { id: 'SC',   desc: 'Sidechain (1–50 dep, 51–100 sus)' },
+        { id: 'SCdG', desc: 'SC Duck/Gate (dv.50..Gt.50)' },
+        { id: 'SCtI', desc: 'Sidechain Time Ratio (0.5–2.0)' },
+        { id: 'SCSr', desc: 'SC Trigger Source (bd..OH)' },
+        { id: 'cLk',  desc: 'Sync Clock PPQ (1–24)' },
+        { id: 'r.Ch', desc: 'Rhythm MIDI Ch (1–16, OFF)' },
+        { id: 'b.Ch', desc: 'Bass MIDI Ch (1–16, OFF)' },
+        { id: 'tXPc', desc: 'TX Program Change (OFF/On)' },
+        { id: 'rXPc', desc: 'RX Program Change (OFF/On)' },
+        { id: 'Pc.Ch',desc: 'Program Change Ch (1–16)' },
+        { id: 'SYnC', desc: 'MIDI Clock Sync (AUTO..USB)' },
+        { id: 'thrv', desc: 'MIDI Thru (OFF/On)' },
+        { id: 'USbd', desc: 'USB Direct Out (OFF, 1–127)' },
+        { id: 'ALnk', desc: 'AIRA Link (OFF/On)' },
+        { id: 'LvrC', desc: 'Level Curve (nrN / SPL)' },
+        { id: 'rLod', desc: 'Reload Pattern (RUN)' },
+        { id: 'rLdr', desc: 'Reload Rhythm Part (RUN)' },
+        { id: 'rLdb', desc: 'Reload Bass Part (RUN)' },
+        { id: 'COPY', desc: 'Copy Pattern to Dest' },
+        { id: 'CPYr', desc: 'Copy Rhythm to Dest' },
+        { id: 'CPYb', desc: 'Copy Bass to Dest' },
+        { id: 'rSt',  desc: 'Factory Reset Bank' }
+      ];
+
+      // 7-Segment SVG bitmasks: [a, b, c, d, e, f, g]
+      const SEG_MAP = {
+        ' ': 0x00, '-': 0x40, '_': 0x08, '=': 0x48,
+        '0': 0x3F, '1': 0x06, '2': 0x5B, '3': 0x4F, '4': 0x66,
+        '5': 0x6D, '6': 0x7D, '7': 0x07, '8': 0x7F, '9': 0x6F,
+        'A': 0x77, 'a': 0x5F, 'b': 0x7C, 'B': 0x7C, 'C': 0x39, 'c': 0x58,
+        'd': 0x5E, 'E': 0x79, 'e': 0x79, 'F': 0x71, 'f': 0x71, 'G': 0x3D, 'g': 0x6F,
+        'H': 0x76, 'h': 0x74, 'I': 0x06, 'i': 0x04, 'J': 0x1E, 'K': 0x76,
+        'L': 0x38, 'l': 0x30, 'M': 0x37, 'n': 0x54, 'N': 0x37, 'O': 0x3F, 'o': 0x5C,
+        'P': 0x73, 'q': 0x67, 'r': 0x50, 'R': 0x50, 'S': 0x6D, 's': 0x6D,
+        't': 0x78, 'T': 0x78, 'U': 0x3E, 'u': 0x1C, 'v': 0x1C, 'V': 0x3E,
+        'w': 0x1C, 'W': 0x3E, 'X': 0x76, 'Y': 0x6E, 'y': 0x6E, 'Z': 0x5B
+      };
+
+      // -------------------- HELPERS --------------------
+      const $ = (id) => document.getElementById(id);
+      const cloneDeep = (obj) => JSON.parse(JSON.stringify(obj));
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = $('toastBox');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+      }
+
+      // -------------------- DATA MODEL --------------------
+      function createEmptyPattern(fillPtnIdx = 1) {
+        const rhythm = {};
+        RHYTHM_INSTS.forEach(inst => {
+          rhythm[inst] = Array.from({ length: 32 }, () => ({
+            on: false, vel: 102, prob: 100, sub: 'OFF'
+          }));
+        });
+        const bass = Array.from({ length: 32 }, () => ({
+          on: false, note: 36, accent: false, slide: false, tie: false, prob: 100
+        }));
+        return {
+          rhythm,
+          rhythmAccent: Array(32).fill(false),
+          rhythmLast: 16,
+          bass,
+          bassLast: 16,
+          shuffle: 0,
+          fillPtn: fillPtnIdx
+        };
+      }
+
+      function setRhythmSteps(ptn, inst, indices, vel = 104, subMap = {}) {
+        indices.forEach(i => {
+          if (i >= 0 && i < 32) {
+            ptn.rhythm[inst][i] = { on: true, vel, prob: 100, sub: subMap[i] || 'OFF' };
+          }
+        });
+      }
+
+      function setBassSteps(ptn, defs) {
+        defs.forEach(([idx, note, acc = false, slide = false, tie = false]) => {
+          if (idx >= 0 && idx < 32) {
+            ptn.bass[idx] = { on: !tie, note, accent: acc, slide, tie, prob: 100 };
+          }
+        });
+      }
+
+      function buildFactoryPatterns() {
+        const bank = Array.from({ length: 64 }, () => createEmptyPattern(1));
+
+        // P1-01: Classic Acid House (default launch pattern!)
+        const p1 = bank[0];
+        setRhythmSteps(p1, 'bd', [0, 4, 8, 12], 118);
+        setRhythmSteps(p1, 'cp', [4, 12], 102);
+        setRhythmSteps(p1, 'ch', [0, 2, 4, 6, 8, 10, 12, 14], 88);
+        setRhythmSteps(p1, 'oh', [2, 6, 10, 14], 100);
+        setRhythmSteps(p1, 'sd', [15], 84);
+        setRhythmSteps(p1, 'tom', [11, 14], 82);
+        p1.rhythmAccent[0] = true; p1.rhythmAccent[8] = true; p1.rhythmAccent[12] = true;
+        setBassSteps(p1, [
+          [0, 33, true, false], [1, 33, false, false], [2, 45, false, true],
+          [3, 33, false, false], [4, 36, true, false], [6, 33, false, false],
+          [7, 40, false, true], [8, 43, true, false], [9, 33, false, false],
+          [10, 45, false, true], [12, 36, true, false], [13, 38, false, true],
+          [14, 40, false, false], [15, 33, false, true]
+        ]);
+
+        // P1-02: Techno Fill-In
+        const p2 = bank[1];
+        setRhythmSteps(p2, 'bd', [0, 4, 8, 10, 12, 14, 15], 122);
+        setRhythmSteps(p2, 'sd', [4, 8, 12, 13, 14, 15], 108, { 15: '1_4' });
+        setRhythmSteps(p2, 'cp', [4, 12, 14], 105, { 14: 'FLAn' });
+        setRhythmSteps(p2, 'ch', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 82);
+        setRhythmSteps(p2, 'tom', [11, 13, 15], 96);
+        setBassSteps(p2, [
+          [0, 33, true, false], [2, 33, false, false], [4, 36, false, true],
+          [6, 40, true, false], [8, 45, true, true], [10, 43, false, false],
+          [12, 40, true, true], [14, 48, true, true]
+        ]);
+
+        // P1-03: 808 Electro
+        const p3 = bank[2];
+        p3.shuffle = 12;
+        setRhythmSteps(p3, 'bd', [0, 6, 10, 14], 120);
+        setRhythmSteps(p3, 'sd', [4, 12], 112);
+        setRhythmSteps(p3, 'cp', [4, 12, 15], 94);
+        setRhythmSteps(p3, 'ch', [0, 2, 3, 4, 6, 8, 10, 11, 12, 14], 88, { 11: '1_2' });
+        setRhythmSteps(p3, 'oh', [6, 14], 90);
+        setBassSteps(p3, [
+          [0, 36, true, false], [2, 48, false, true], [3, 36, false, false],
+          [6, 39, true, false], [8, 41, false, true], [10, 43, true, false],
+          [12, 36, false, false], [14, 46, true, true]
+        ]);
+
+        // P1-04: Trap Rolls Showcase (sub-steps!)
+        const p4 = bank[3];
+        setRhythmSteps(p4, 'bd', [0, 7, 10], 122);
+        setRhythmSteps(p4, 'sd', [4, 12], 112, { 4: 'FLAn' });
+        setRhythmSteps(p4, 'cp', [4, 12], 100);
+        setRhythmSteps(p4, 'ch', [0, 2, 3, 4, 6, 8, 10, 11, 12, 14, 15], 88, { 3: '1_3', 11: '1_4', 15: '1_2' });
+        setRhythmSteps(p4, 'oh', [6, 14], 84);
+        setBassSteps(p4, [
+          [0, 31, true, false], [1, 31, false, false, true], [2, 31, false, false, true],
+          [6, 34, true, true], [10, 31, true, false], [14, 38, false, true]
+        ]);
+
+        // P1-05: Detroit 32-Step Techno
+        const p5 = bank[4];
+        p5.rhythmLast = 32; p5.bassLast = 32;
+        setRhythmSteps(p5, 'bd', [0, 4, 8, 12, 16, 20, 24, 28, 30], 120);
+        setRhythmSteps(p5, 'cp', [4, 12, 20, 28], 100);
+        setRhythmSteps(p5, 'ch', [2, 6, 10, 14, 18, 22, 26, 30, 31], 88);
+        setRhythmSteps(p5, 'oh', [2, 6, 10, 14, 18, 22, 26, 30], 92);
+        setRhythmSteps(p5, 'tom', [7, 15, 23, 27, 29, 31], 90);
+        setBassSteps(p5, [
+          [0, 36, true, false], [3, 36, false, true], [6, 43, true, false], [10, 41, false, true],
+          [12, 39, true, false], [16, 36, true, false], [19, 48, true, true], [22, 43, false, false],
+          [26, 46, true, true], [28, 43, false, false], [30, 41, true, true]
+        ]);
+
+        // P1-06: Chicago Jack
+        const p6 = bank[5];
+        p6.shuffle = 22;
+        setRhythmSteps(p6, 'bd', [0, 4, 8, 12], 116);
+        setRhythmSteps(p6, 'sd', [4, 7, 12, 15], 96);
+        setRhythmSteps(p6, 'cp', [4, 12], 98);
+        setRhythmSteps(p6, 'ch', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], 76);
+        setRhythmSteps(p6, 'tom', [2, 5, 10, 13], 92);
+        setBassSteps(p6, [
+          [0, 38, true, false], [2, 38, false, false], [4, 41, true, true],
+          [6, 38, false, false], [9, 45, true, true], [11, 43, false, false], [14, 41, true, false]
+        ]);
+
+        // P1-07: Breakbeat Acid
+        const p7 = bank[6];
+        setRhythmSteps(p7, 'bd', [0, 3, 6, 10], 118);
+        setRhythmSteps(p7, 'sd', [4, 9, 12, 15], 108);
+        setRhythmSteps(p7, 'ch', [0, 2, 4, 6, 8, 10, 12, 14], 88);
+        setRhythmSteps(p7, 'oh', [2, 8, 14], 88);
+        setBassSteps(p7, [
+          [0, 40, true, false], [2, 40, false, true], [3, 43, false, false],
+          [6, 47, true, true], [8, 45, false, false], [10, 43, true, true], [14, 40, true, false]
+        ]);
+
+        // P1-08: Minimal Polymetric (12-step rhythm vs 16-step bass!)
+        const p8 = bank[7];
+        p8.rhythmLast = 12; p8.bassLast = 16;
+        setRhythmSteps(p8, 'bd', [0, 3, 6, 9], 114);
+        setRhythmSteps(p8, 'tom', [2, 5, 8, 11], 88);
+        setRhythmSteps(p8, 'ch', [1, 4, 7, 10], 84);
+        setRhythmSteps(p8, 'cp', [6], 94);
+        setBassSteps(p8, [
+          [0, 36, true, false], [3, 43, false, true], [5, 36, false, false],
+          [8, 48, true, true], [11, 43, false, false], [14, 39, true, true]
+        ]);
+
+        return bank;
+      }
+
+      function createDefaultGlobals() {
+        return {
+          tempo: 124.0,
+          masterVol: 0.78,
+          masterProb: 100,
+          shuffle: 0,
+          // Rhythm knobs (0..127)
+          bdLevel: 112, bdTune: 46, bdDecay: 68,
+          sdLevel: 96,  sdTune: 60, sdDecay: 56,
+          tcLevel: 88,  tomTune: 54, cpTune: 64,
+          hhLevel: 84,  chDecay: 34, ohDecay: 62,
+          // Bass knobs (0..127)
+          bassLevel: 100, bassPitch: 64, bassDecay: 58,
+          bassCutoff: 54, bassReso: 74, bassEnvMod: 86,
+          // Global FX
+          delayAmt: 34, delayTimeIdx: 5, delayTimeMs: 360,
+          reverbAmt: 26, reverbTime: 58,
+          delaySend: { bd: 0, sd: 24, tom: 32, cp: 46, ch: 18, oh: 28, bass: 42 },
+          reverbSend: { bd: 0, sd: 38, tom: 32, cp: 58, ch: 16, oh: 32, bass: 24 },
+          // v1.02 Per-Instrument Mix / Tone
+          gain: { bd: 100, sd: 100, tom: 100, cp: 100, ch: 100, oh: 100, bass: 100 },
+          tuneOffset: { bd: 0, sd: 0, tom: 0, cp: 0, ch: 0, oh: 0, bass: 0 },
+          decayOffset: { bd: 0, sd: 0, tom: 0, cp: 0, ch: 0, oh: 0, bass: 0 },
+          pan: { bd: 0, sd: 0, tom: -10, cp: 8, ch: -16, oh: 16, bass: 0 },
+          bdAttack: 145,
+          sdSnappy: 160,
+          tomColor: 0,
+          tomSound: 'tON1', // 'tON1' (808 LT) | 'tON2' (606 LT)
+          clapSound: 'CP',  // 'CP' (808) | 'hnt' (Noise Tom) | 'htON' (606 HT)
+          bassWave: 'SAW',  // 'SAW' | 'Sqr'
+          rhythmAccentAmt: 165,
+          bassAccentAmt: 185,
+          patternSync: 'OnCE',
+          rhythmScale: '16',
+          bassTriplet: false,
+          ohSync: false,
+          delaySync: true,
+          delayToRevSend: 36,
+          odOn: { bd: false, sd: false, tom: false, cp: false, ch: false, oh: false, bass: false },
+          odDrive: 62,
+          odLevel: { bd: 92, sd: 88, tom: 88, cp: 88, ch: 84, oh: 84, bass: 96 },
+          scDepth: 38,
+          scTimeRatio: 1.0,
+          scSource: 'bd',
+          scAmt: { bd: 0, sd: 0, tom: -24, cp: -22, ch: -16, oh: -20, bass: -38, fx: -22, usb: 0 },
+          // MIDI / System
+          syncClock: 24,
+          rhythmMidiCh: 10,
+          bassMidiCh: 2,
+          txPc: false,
+          rxPc: false,
+          pcCh: 16,
+          midiSync: 'AUTO',
+          midiThru: true,
+          usbDirectOut: 0,
+          airaLink: false,
+          levelCurve: 'nrN',
+          mutes: { bd: false, sd: false, tom: false, cp: false, ch: false, oh: false, bass: false }
+        };
+      }
+
+      // -------------------- APPLICATION STATE --------------------
+      const state = {
+        powered: true,
+        globals: createDefaultGlobals(),
+        patterns: buildFactoryPatterns(),
+        savedPatterns: null,
+        currentBank: 0,
+        currentPtnInBank: 0,
+        queuedPattern: null,
+        fillQueued: false,
+        playing: false,
+        recording: false,
+        selectedInst: 'bd',
+        scTarget: 'bass',
+        page: 0,
+        // Modes
+        shiftHeldKey: false,
+        shiftLocked: false,
+        patternMode: false,
+        patternHeld: false,
+        patternComboUsed: false,
+        accentMode: false,
+        kybdMode: false,
+        kybdHeld: false,
+        kybdComboUsed: false,
+        kybdStepEdit: false,
+        kybdEditStep: 0,
+        kybdOctave: 2,
+        bdDecayEdit: false,
+        sdDecayEdit: false,
+        stepLoopMode: false,
+        stepLoopSteps: new Set(),
+        // Combos
+        heldInst: null,
+        heldInstUsedCombo: false,
+        heldStep: null,
+        heldStepEditMode: 'prob',
+        heldStepModified: false,
+        // Display overlay
+        activeOverlay: null,
+        tempMsg: null,
+        tempMsgTimer: null,
+        menuIdx: 0,
+        writeScope: 'Ptn',
+        copyDest: 1,
+        // Dual-clock playhead
+        rhythmStep: 0,
+        bassStep: 0,
+        displayStep: -1,
+        nextRhythmTime: 0,
+        nextBassTime: 0,
+        nextMidiClockTime: 0,
+        schedulerTimer: null,
+        lastBassSlide: false,
+        // MIX IN
+        mixInActive: false,
+        mixInSource: null,
+        // UI & MIDI & WAV
+        showKeyHints: false,
+        midiEnabled: false,
+        midiAccess: null,
+        midiInputs: [],
+        midiOutputs: [],
+        wavRecording: false,
+        wavLeftChunks: [],
+        wavRightChunks: [],
+        wavProcessor: null
+      };
+
+      const isShiftActive = () => state.shiftHeldKey || state.shiftLocked;
+      const getCurrentPatternIndex = () => state.currentBank * 16 + state.currentPtnInBank;
+      const getCurrentPattern = () => state.patterns[getCurrentPatternIndex()];
+
+      function setTempDisplay(msg, ms = 650) {
+        state.tempMsg = msg;
+        if (state.tempMsgTimer) clearTimeout(state.tempMsgTimer);
+        updateLedDisplay();
+        state.tempMsgTimer = setTimeout(() => {
+          state.tempMsg = null;
+          updateLedDisplay();
+        }, ms);
+      }
+
+      // -------------------- STORAGE --------------------
+      function mergeGlobalsSafely(loaded) {
+        const def = createDefaultGlobals();
+        const g = { ...def, ...loaded };
+        g.shuffle = Number.isFinite(Number(loaded.shuffle)) ? Number(loaded.shuffle) : 0;
+        g.delaySend = { ...def.delaySend, ...(loaded.delaySend || {}) };
+        g.reverbSend = { ...def.reverbSend, ...(loaded.reverbSend || {}) };
+        g.gain = { ...def.gain, ...(loaded.gain || {}) };
+        g.tuneOffset = { ...def.tuneOffset, ...(loaded.tuneOffset || {}) };
+        g.decayOffset = { ...def.decayOffset, ...(loaded.decayOffset || {}) };
+        g.pan = { ...def.pan, ...(loaded.pan || {}) };
+        g.mutes = { ...def.mutes, ...(loaded.mutes || {}) };
+        g.odOn = (loaded.odOn && typeof loaded.odOn === 'object') ? { ...def.odOn, ...loaded.odOn } : { ...def.odOn };
+        g.odLevel = (loaded.odLevel && typeof loaded.odLevel === 'object') ? { ...def.odLevel, ...loaded.odLevel } : { ...def.odLevel };
+        g.scAmt = (loaded.scAmt && typeof loaded.scAmt === 'object') ? { ...def.scAmt, ...loaded.scAmt } : { ...def.scAmt };
+        return g;
+      }
+
+      function saveToLocalStorage(quiet = false) {
+        try {
+          state.savedPatterns = cloneDeep(state.patterns);
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            version: '1.02',
+            globals: state.globals,
+            patterns: state.patterns,
+            currentBank: state.currentBank,
+            currentPtnInBank: state.currentPtnInBank
+          }));
+          if (!quiet) showToast('Saved pattern bank & settings');
+        } catch (err) {
+          console.warn('localStorage save failed:', err);
+        }
+      }
+
+      function loadFromLocalStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            state.savedPatterns = cloneDeep(state.patterns);
+            return;
+          }
+          const data = JSON.parse(raw);
+          if (data && data.globals && Array.isArray(data.patterns) && data.patterns.length === 64) {
+            state.globals = mergeGlobalsSafely(data.globals);
+            state.patterns = data.patterns;
+            state.savedPatterns = cloneDeep(state.patterns);
+            state.currentBank = clamp(Number(data.currentBank) || 0, 0, 3);
+            state.currentPtnInBank = clamp(Number(data.currentPtnInBank) || 0, 0, 15);
+          } else {
+            state.savedPatterns = cloneDeep(state.patterns);
+          }
+        } catch (err) {
+          console.warn('localStorage load failed:', err);
+          state.savedPatterns = cloneDeep(state.patterns);
+        }
+      }
+
+      // -------------------- WEB AUDIO ACB-INSPIRED ENGINE --------------------
+      let audioCtx = null;
+      let masterGain = null;
+      let masterCompressor = null;
+      let analyserNode = null;
+      let noiseBuffer = null;
+      let reverbNode = null;
+      let reverbGain = null;
+      let delayNode = null;
+      let delayFeedback = null;
+      let delayFilter = null;
+      let delayWetGain = null;
+      let delayToRevGain = null;
+      let fxScGain = null;
+      let mixInGain = null;
+      let mixInScGain = null;
+      let odDriveNode = null;
+      let odOutGain = null;
+      let scBus = {};
+      let partGain = {};
+      let pannerNodes = {};
+      let odDryNodes = {};
+      let odSendNodes = {};
+      let delaySendNodes = {};
+      let revSendNodes = {};
+      let activeOhNodes = [];
+      let activeBass = null;
+
+      function createNoiseBuffer(ctx) {
+        const len = ctx.sampleRate * 2;
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        return buf;
+      }
+
+      function generateImpulseResponse(ctx, seconds = 1.6, decay = 2.8) {
+        const len = Math.max(1024, Math.floor(ctx.sampleRate * seconds));
+        const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buf.getChannelData(ch);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+          }
+        }
+        return buf;
+      }
+
+      function makeDistortionCurve(drive0to127) {
+        const k = 1 + (drive0to127 / 127) * 58;
+        const samples = 1024;
+        const curve = new Float32Array(samples);
+        const norm = Math.tanh(k * 0.085) || 1;
+        for (let i = 0; i < samples; i++) {
+          const x = (i * 2) / samples - 1;
+          curve[i] = Math.tanh(k * x * 0.085) / norm;
+        }
+        return curve;
+      }
+
+      function ensureAudio() {
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+            noiseBuffer = createNoiseBuffer(audioCtx);
+
+            masterCompressor = audioCtx.createDynamicsCompressor();
+            masterCompressor.threshold.value = -10;
+            masterCompressor.knee.value = 12;
+            masterCompressor.ratio.value = 3.5;
+            masterCompressor.attack.value = 0.005;
+            masterCompressor.release.value = 0.14;
+
+            masterGain = audioCtx.createGain();
+            analyserNode = audioCtx.createAnalyser();
+            analyserNode.fftSize = 512;
+            analyserNode.smoothingTimeConstant = 0.72;
+
+            // Overdrive Bus
+            odDriveNode = audioCtx.createWaveShaper();
+            odDriveNode.oversample = '2x';
+            odOutGain = audioCtx.createGain();
+            odOutGain.gain.value = 0.85;
+            odDriveNode.connect(odOutGain);
+            odOutGain.connect(masterCompressor);
+
+            // Sidechain target: FX bus (Delay & Reverb)
+            fxScGain = audioCtx.createGain();
+            fxScGain.gain.value = 1.0;
+            fxScGain.connect(masterCompressor);
+
+            // Sidechain target: MIX IN / USB Audio bus
+            mixInGain = audioCtx.createGain();
+            mixInGain.gain.value = 0.85;
+            mixInScGain = audioCtx.createGain();
+            mixInScGain.gain.value = 1.0;
+            mixInGain.connect(mixInScGain);
+            mixInScGain.connect(masterCompressor);
+
+            // Delay Bus
+            delayNode = audioCtx.createDelay(2.0);
+            delayFilter = audioCtx.createBiquadFilter();
+            delayFilter.type = 'lowpass';
+            delayFilter.frequency.value = 3400;
+            delayFeedback = audioCtx.createGain();
+            delayWetGain = audioCtx.createGain();
+            delayToRevGain = audioCtx.createGain();
+
+            delayNode.connect(delayFilter);
+            delayFilter.connect(delayFeedback);
+            delayFeedback.connect(delayNode);
+            delayFilter.connect(delayWetGain);
+            delayWetGain.connect(fxScGain);
+
+            // Reverb Bus
+            reverbNode = audioCtx.createConvolver();
+            reverbGain = audioCtx.createGain();
+            delayFilter.connect(delayToRevGain);
+            delayToRevGain.connect(reverbNode);
+            reverbNode.connect(reverbGain);
+            reverbGain.connect(fxScGain);
+
+            // Output
+            masterCompressor.connect(masterGain);
+            masterGain.connect(analyserNode);
+            analyserNode.connect(audioCtx.destination);
+
+            // Per-part routing
+            INST_LIST.forEach(inst => {
+              const pGain = audioCtx.createGain();
+              const panNode = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+              const scG = audioCtx.createGain();
+              scG.gain.value = 1.0;
+              const dryG = audioCtx.createGain();
+              const odSend = audioCtx.createGain();
+              const dSend = audioCtx.createGain();
+              const rSend = audioCtx.createGain();
+
+              if (panNode) {
+                pGain.connect(panNode);
+                panNode.connect(scG);
+              } else {
+                pGain.connect(scG);
+              }
+              scG.connect(dryG);
+              scG.connect(odSend);
+              scG.connect(dSend);
+              scG.connect(rSend);
+              dryG.connect(masterCompressor);
+              odSend.connect(odDriveNode);
+              dSend.connect(delayNode);
+              rSend.connect(reverbNode);
+
+              partGain[inst] = pGain;
+              pannerNodes[inst] = panNode;
+              scBus[inst] = scG;
+              odDryNodes[inst] = dryG;
+              odSendNodes[inst] = odSend;
+              delaySendNodes[inst] = dSend;
+              revSendNodes[inst] = rSend;
+            });
+
+            refreshAudioParams(true);
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        } catch (err) {
+          console.error('Audio initialization failed:', err);
+          showToast('Web Audio unavailable in this browser');
+        }
+      }
+
+      function computeLevelGain(raw0to127) {
+        const n = clamp(raw0to127 / 127, 0, 1);
+        return state.globals.levelCurve === 'SPL' ? Math.pow(n, 2.15) : Math.pow(n, 1.35);
+      }
+
+      function computeDelayTimeSec() {
+        const g = state.globals;
+        if (g.delaySync) {
+          const item = DELAY_SYNC_TABLE[clamp(g.delayTimeIdx, 0, DELAY_SYNC_TABLE.length - 1)];
+          return clamp((60 / g.tempo) * item.mult, 0.03, 1.8);
+        }
+        return clamp(g.delayTimeMs / 1000, 0.03, 1.8);
+      }
+
+      function refreshAudioParams(rebuildReverb = false) {
+        if (!audioCtx || !masterGain) return;
+        const g = state.globals;
+        const now = audioCtx.currentTime;
+        const outVol = !state.powered ? 0 : (g.usbDirectOut > 0 ? g.usbDirectOut / 127 : g.masterVol);
+        masterGain.gain.setTargetAtTime(outVol, now, 0.015);
+
+        odDriveNode.curve = makeDistortionCurve(g.odDrive);
+
+        const dAmt = g.delayAmt / 127;
+        delayNode.delayTime.setTargetAtTime(computeDelayTimeSec(), now, 0.025);
+        delayWetGain.gain.setTargetAtTime(dAmt * 0.82, now, 0.02);
+        delayFeedback.gain.setTargetAtTime(Math.min(0.76, dAmt * 0.72), now, 0.02);
+        delayToRevGain.gain.setTargetAtTime((g.delayToRevSend / 127) * 0.65, now, 0.02);
+
+        if (rebuildReverb || !reverbNode.buffer) {
+          const secs = 0.45 + (g.reverbTime / 127) * 2.8;
+          reverbNode.buffer = generateImpulseResponse(audioCtx, secs, 2.3 + (1 - g.reverbTime / 127) * 1.4);
+        }
+        reverbGain.gain.setTargetAtTime((g.reverbAmt / 127) * 0.88, now, 0.02);
+
+        INST_LIST.forEach(inst => {
+          const muted = g.mutes[inst];
+          const gScale = (g.gain[inst] ?? 100) / 100;
+          partGain[inst].gain.setTargetAtTime(muted ? 0 : gScale, now, 0.008);
+          if (pannerNodes[inst]) {
+            pannerNodes[inst].pan.setTargetAtTime(clamp((g.pan[inst] || 0) / 64, -1, 1), now, 0.015);
+          }
+          const instOd = Boolean(g.odOn[inst]);
+          const odLv = (g.odLevel[inst] ?? 90) / 127;
+          odDryNodes[inst].gain.setTargetAtTime(instOd ? 0.16 : 1.0, now, 0.012);
+          odSendNodes[inst].gain.setTargetAtTime(instOd ? Math.max(0.05, odLv * 1.3) : 0, now, 0.012);
+          delaySendNodes[inst].gain.setTargetAtTime((g.delaySend[inst] || 0) / 127, now, 0.015);
+          revSendNodes[inst].gain.setTargetAtTime((g.reverbSend[inst] || 0) / 127, now, 0.015);
+        });
+      }
+
+      // -------------------- SYNTHESIS: TR-909 / 808 / 606 + TB-303 --------------------
+      function getRhythmGainScale(vel, accented) {
+        const velNorm = Math.max(0.05, vel / 127);
+        const accBoost = accented ? (state.globals.rhythmAccentAmt / 255) * 0.48 : 0;
+        return Math.min(1.55, velNorm * (0.95 + accBoost));
+      }
+
+      function triggerSidechain(time) {
+        if (!audioCtx || state.globals.scDepth <= 0) return;
+        const rawSc = state.globals.scDepth;
+        const globalDepth = rawSc <= 50 ? (rawSc / 50) : 1.0;
+        const sustainFrac = rawSc > 50 ? ((rawSc - 50) / 50) * 0.65 : 0.0;
+        const ratio = clamp(state.globals.scTimeRatio || 1.0, 0.5, 2.0);
+        const eighthSec = (60 / state.globals.tempo) * 0.5;
+        const totalDur = clamp(eighthSec * ratio, 0.05, 0.95);
+        const holdDur = totalDur * sustainFrac;
+
+        const applySc = (gainNode, scVal) => {
+          if (!gainNode || !scVal) return;
+          const amt = Math.min(1, Math.abs(scVal) / 50) * globalDepth;
+          const floor = Math.max(0.03, 1 - amt * 0.94);
+          const g = gainNode.gain;
+          g.cancelScheduledValues(time);
+          if (scVal < 0) {
+            g.setValueAtTime(1.0, time);
+            g.linearRampToValueAtTime(floor, time + 0.007);
+            if (holdDur > 0.004) g.setValueAtTime(floor, time + 0.007 + holdDur);
+            g.exponentialRampToValueAtTime(1.0, time + totalDur);
+          } else {
+            g.setValueAtTime(floor, time);
+            g.linearRampToValueAtTime(1.0, time + 0.006);
+            if (holdDur > 0.004) g.setValueAtTime(1.0, time + 0.006 + holdDur);
+            g.exponentialRampToValueAtTime(floor, time + totalDur);
+          }
+        };
+
+        INST_LIST.forEach(inst => {
+          if (inst !== state.globals.scSource) applySc(scBus[inst], state.globals.scAmt[inst] || 0);
+        });
+        applySc(fxScGain, state.globals.scAmt.fx || 0);
+        applySc(mixInScGain, state.globals.scAmt.usb || 0);
+      }
+
+      function triggerBD(time, vel = 105, accented = false) {
+        const g = state.globals;
+        const lvl = computeLevelGain(g.bdLevel) * getRhythmGainScale(vel, accented) * 0.98;
+        if (lvl <= 0.001) return;
+        const tuneNorm = clamp((g.bdTune + (g.tuneOffset.bd || 0) * 0.5) / 127, 0, 1);
+        const decNorm = clamp((g.bdDecay + (g.decayOffset.bd || 0) * 0.5) / 127, 0, 1);
+        const atkNorm = clamp((g.bdAttack ?? 145) / 255, 0, 1);
+        const baseFreq = 38 + tuneNorm * 62;
+        const decay = 0.09 + decNorm * 0.85;
+
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(baseFreq * (2.6 + atkNorm * 1.4), time);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, time + 0.024);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq, time + 0.088);
+        const env = audioCtx.createGain();
+        env.gain.setValueAtTime(0.001, time);
+        env.gain.linearRampToValueAtTime(lvl, time + 0.0025);
+        env.gain.exponentialRampToValueAtTime(0.0008, time + decay);
+
+        const clickOsc = audioCtx.createOscillator();
+        clickOsc.type = 'triangle';
+        clickOsc.frequency.setValueAtTime(180 + atkNorm * 260, time);
+        clickOsc.frequency.exponentialRampToValueAtTime(52, time + 0.015);
+        const clickEnv = audioCtx.createGain();
+        clickEnv.gain.setValueAtTime(lvl * (0.12 + atkNorm * 0.62), time);
+        clickEnv.gain.exponentialRampToValueAtTime(0.001, time + 0.017);
+
+        const beater = audioCtx.createBufferSource();
+        beater.buffer = noiseBuffer;
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 1800 + atkNorm * 1600; bp.Q.value = 1.2;
+        const bEnv = audioCtx.createGain();
+        bEnv.gain.setValueAtTime(lvl * atkNorm * 0.42, time);
+        bEnv.gain.exponentialRampToValueAtTime(0.001, time + 0.012);
+
+        osc.connect(env); env.connect(partGain.bd);
+        clickOsc.connect(clickEnv); clickEnv.connect(partGain.bd);
+        beater.connect(bp); bp.connect(bEnv); bEnv.connect(partGain.bd);
+
+        osc.start(time); osc.stop(time + decay + 0.04);
+        clickOsc.start(time); clickOsc.stop(time + 0.025);
+        beater.start(time); beater.stop(time + 0.02);
+      }
+
+      function triggerSD(time, vel = 100, accented = false) {
+        const g = state.globals;
+        const lvl = computeLevelGain(g.sdLevel) * getRhythmGainScale(vel, accented) * 0.72;
+        if (lvl <= 0.001) return;
+        const tuneNorm = clamp((g.sdTune + (g.tuneOffset.sd || 0) * 0.5) / 127, 0, 1);
+        const decNorm = clamp((g.sdDecay + (g.decayOffset.sd || 0) * 0.5) / 127, 0, 1);
+        const snappyNorm = clamp((g.sdSnappy ?? 160) / 255, 0, 1);
+        const tuneFreq = 160 + tuneNorm * 150;
+        const decay = 0.065 + decNorm * 0.34;
+
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        osc1.type = 'sine'; osc2.type = 'triangle';
+        osc1.frequency.setValueAtTime(tuneFreq * 1.32, time);
+        osc1.frequency.exponentialRampToValueAtTime(tuneFreq, time + 0.032);
+        osc2.frequency.setValueAtTime(tuneFreq * 1.85, time);
+        osc2.frequency.exponentialRampToValueAtTime(tuneFreq * 1.48, time + 0.028);
+        const bodyEnv = audioCtx.createGain();
+        bodyEnv.gain.setValueAtTime(lvl * 0.58, time);
+        bodyEnv.gain.exponentialRampToValueAtTime(0.001, time + Math.min(0.14, decay * 0.58));
+        osc1.connect(bodyEnv); osc2.connect(bodyEnv); bodyEnv.connect(partGain.sd);
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.setValueAtTime(1400 + tuneNorm * 1300, time);
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 3800; bp.Q.value = 0.65;
+        const nEnv = audioCtx.createGain();
+        nEnv.gain.setValueAtTime(lvl * (0.08 + snappyNorm * 1.15), time);
+        nEnv.gain.exponentialRampToValueAtTime(0.001, time + decay);
+        noise.connect(hp); hp.connect(bp); bp.connect(nEnv); nEnv.connect(partGain.sd);
+
+        osc1.start(time); osc1.stop(time + decay + 0.03);
+        osc2.start(time); osc2.stop(time + decay + 0.03);
+        noise.start(time); noise.stop(time + decay + 0.04);
+      }
+
+      function triggerTOM(time, vel = 95, accented = false) {
+        const g = state.globals;
+        const lvl = computeLevelGain(g.tcLevel) * getRhythmGainScale(vel, accented) * 0.80;
+        if (lvl <= 0.001) return;
+        const tuneNorm = clamp((g.tomTune + (g.tuneOffset.tom || 0) * 0.5) / 127, 0, 1);
+        const decNorm = clamp(0.5 + (g.decayOffset.tom || 0) / 256, 0, 1);
+        const colorNorm = clamp((g.tomColor + 128) / 255, 0, 1);
+        const is606 = g.tomSound === 'tON2';
+        const base = (is606 ? 88 : 66) + tuneNorm * (is606 ? 185 : 170);
+        const decay = (is606 ? 0.14 : 0.22) * (0.55 + decNorm * 0.95);
+
+        const osc = audioCtx.createOscillator();
+        osc.type = is606 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(base * (is606 ? 1.65 : 1.95), time);
+        osc.frequency.exponentialRampToValueAtTime(base, time + (is606 ? 0.052 : 0.078));
+        const env = audioCtx.createGain();
+        env.gain.setValueAtTime(0.001, time);
+        env.gain.linearRampToValueAtTime(lvl, time + 0.003);
+        env.gain.exponentialRampToValueAtTime(0.001, time + decay);
+        osc.connect(env); env.connect(partGain.tom);
+
+        if (colorNorm > 0.05) {
+          const n = audioCtx.createBufferSource();
+          n.buffer = noiseBuffer;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = is606 ? 920 + tuneNorm * 650 : 620 + tuneNorm * 520;
+          bp.Q.value = is606 ? 1.2 : 1.8;
+          const nEnv = audioCtx.createGain();
+          nEnv.gain.setValueAtTime(lvl * colorNorm * (is606 ? 0.48 : 0.26), time);
+          nEnv.gain.exponentialRampToValueAtTime(0.001, time + decay * 0.65);
+          n.connect(bp); bp.connect(nEnv); nEnv.connect(partGain.tom);
+          n.start(time); n.stop(time + decay + 0.03);
+        }
+        osc.start(time); osc.stop(time + decay + 0.04);
+      }
+
+      function triggerCP(time, vel = 100, accented = false) {
+        const g = state.globals;
+        const lvl = computeLevelGain(g.tcLevel) * getRhythmGainScale(vel, accented) * 0.74;
+        if (lvl <= 0.001) return;
+        const tuneNorm = clamp((g.cpTune + (g.tuneOffset.cp || 0) * 0.5) / 127, 0, 1);
+        const decNorm = clamp(0.5 + (g.decayOffset.cp || 0) / 256, 0, 1);
+        const colorNorm = clamp((g.tomColor + 128) / 255, 0, 1);
+
+        if (g.clapSound === 'htON') {
+          const base = 165 + tuneNorm * 260;
+          const decay = 0.10 + decNorm * 0.24;
+          const osc = audioCtx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(base * 1.62, time);
+          osc.frequency.exponentialRampToValueAtTime(base, time + 0.042);
+          const env = audioCtx.createGain();
+          env.gain.setValueAtTime(0.001, time);
+          env.gain.linearRampToValueAtTime(lvl, time + 0.0025);
+          env.gain.exponentialRampToValueAtTime(0.001, time + decay);
+          osc.connect(env); env.connect(partGain.cp);
+          const n = audioCtx.createBufferSource();
+          n.buffer = noiseBuffer;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass'; bp.frequency.value = 1400 + tuneNorm * 1000; bp.Q.value = 1.4;
+          const nEnv = audioCtx.createGain();
+          nEnv.gain.setValueAtTime(lvl * colorNorm * 0.45, time);
+          nEnv.gain.exponentialRampToValueAtTime(0.001, time + decay * 0.6);
+          n.connect(bp); bp.connect(nEnv); nEnv.connect(partGain.cp);
+          osc.start(time); osc.stop(time + decay + 0.03);
+          n.start(time); n.stop(time + decay + 0.03);
+          return;
+        }
+        if (g.clapSound === 'hnt') {
+          const base = 240 + tuneNorm * 580;
+          const decay = 0.07 + decNorm * 0.26;
+          const n = audioCtx.createBufferSource();
+          n.buffer = noiseBuffer;
+          const bp = audioCtx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.setValueAtTime(base * 2.2, time);
+          bp.frequency.exponentialRampToValueAtTime(base, time + 0.04);
+          bp.Q.value = 2.6;
+          const nEnv = audioCtx.createGain();
+          nEnv.gain.setValueAtTime(lvl * (0.55 + colorNorm * 0.8), time);
+          nEnv.gain.exponentialRampToValueAtTime(0.001, time + decay);
+          n.connect(bp); bp.connect(nEnv); nEnv.connect(partGain.cp);
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(base * 0.9, time);
+          osc.frequency.exponentialRampToValueAtTime(base * 0.55, time + 0.05);
+          const oEnv = audioCtx.createGain();
+          oEnv.gain.setValueAtTime(lvl * 0.35, time);
+          oEnv.gain.exponentialRampToValueAtTime(0.001, time + decay * 0.65);
+          osc.connect(oEnv); oEnv.connect(partGain.cp);
+          n.start(time); n.stop(time + decay + 0.03);
+          osc.start(time); osc.stop(time + decay + 0.03);
+          return;
+        }
+
+        // Authentic TR-808 Hand Clap (3 bursts + bandpass reverb tail)
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(860 + tuneNorm * 1240, time);
+        bp.Q.value = 1.65;
+        const tailDecay = 0.14 + decNorm * 0.24;
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const env = audioCtx.createGain();
+        env.gain.setValueAtTime(0.0001, time);
+        [0, 0.011, 0.022].forEach(off => {
+          env.gain.setValueAtTime(0.001, time + off);
+          env.gain.linearRampToValueAtTime(lvl * 0.9, time + off + 0.002);
+          env.gain.exponentialRampToValueAtTime(lvl * 0.14, time + off + 0.010);
+        });
+        env.gain.setValueAtTime(lvl, time + 0.032);
+        env.gain.exponentialRampToValueAtTime(0.0008, time + tailDecay);
+        noise.connect(bp); bp.connect(env); env.connect(partGain.cp);
+        noise.start(time); noise.stop(time + tailDecay + 0.05);
+      }
+
+      function createMetallicHatBank(time, outNode, decaySec, level, hpFreq, tuneMult = 1.0) {
+        const freqs = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
+        const bp = audioCtx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = Math.min(16000, 9200 * tuneMult); bp.Q.value = 0.85;
+        const hp = audioCtx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.value = Math.min(14000, hpFreq * tuneMult);
+        const env = audioCtx.createGain();
+        env.gain.setValueAtTime(0.0001, time);
+        env.gain.linearRampToValueAtTime(level, time + 0.0015);
+        env.gain.exponentialRampToValueAtTime(0.0006, time + decaySec);
+
+        freqs.forEach(f => {
+          const o = audioCtx.createOscillator();
+          o.type = 'square';
+          o.frequency.setValueAtTime(f * 1.48 * tuneMult, time);
+          o.connect(bp);
+          o.start(time); o.stop(time + decaySec + 0.04);
+        });
+
+        const n = audioCtx.createBufferSource();
+        n.buffer = noiseBuffer;
+        const ng = audioCtx.createGain();
+        ng.gain.value = 0.35;
+        n.connect(ng); ng.connect(bp);
+        n.start(time); n.stop(time + decaySec + 0.04);
+
+        bp.connect(hp); hp.connect(env); env.connect(outNode);
+        return { env };
+      }
+
+      function triggerCH(time, vel = 90, accented = false) {
+        const g = state.globals;
+        const lvl = computeLevelGain(g.hhLevel) * getRhythmGainScale(vel, accented) * 0.25;
+        if (lvl <= 0.001) return;
+        activeOhNodes = activeOhNodes.filter(item => {
+          try {
+            item.env.gain.cancelScheduledValues(time);
+            item.env.gain.setTargetAtTime(0.0001, time, 0.008);
+          } catch (_) {}
+          return false;
+        });
+        const tuneMult = Math.pow(2, (g.tuneOffset.ch || 0) / 180);
+        const decNorm = clamp((g.chDecay + (g.decayOffset.ch || 0) * 0.5) / 127, 0, 1);
+        createMetallicHatBank(time, partGain.ch, 0.022 + decNorm * 0.145, lvl, 6800, tuneMult);
+      }
+
+      function triggerOH(time, vel = 96, accented = false) {
+        const g = state.globals;
+        const lvl = computeLevelGain(g.hhLevel) * getRhythmGainScale(vel, accented) * 0.27;
+        if (lvl <= 0.001) return;
+        const tuneMult = Math.pow(2, (g.tuneOffset.oh || 0) / 180);
+        const decNorm = clamp((g.ohDecay + (g.decayOffset.oh || 0) * 0.5) / 127, 0, 1);
+        let decay = 0.12 + decNorm * 0.82;
+        if (g.ohSync) decay = (60 / g.tempo) * 0.25 * (0.75 + decNorm * 3.5);
+        const node = createMetallicHatBank(time, partGain.oh, decay, lvl, 5600, tuneMult);
+        activeOhNodes.push(node);
+        if (activeOhNodes.length > 6) activeOhNodes.shift();
+      }
+
+      function triggerInstrumentSound(inst, time, vel = 104, accented = false) {
+        if (!audioCtx || !partGain[inst]) return;
+        if (inst === state.globals.scSource) triggerSidechain(time);
+        if (inst === 'bd') triggerBD(time, vel, accented);
+        else if (inst === 'sd') triggerSD(time, vel, accented);
+        else if (inst === 'tom') triggerTOM(time, vel, accented);
+        else if (inst === 'cp') triggerCP(time, vel, accented);
+        else if (inst === 'ch') triggerCH(time, vel, accented);
+        else if (inst === 'oh') triggerOH(time, vel, accented);
+      }
+
+      // TB-303 Acid Bassline Synth (Mono, dual cascaded 12dB LPF = 24dB squelch, Slide & Accent)
+      const midiToFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+      function releaseLiveBass() {
+        if (!activeBass || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          activeBass.amp.gain.cancelScheduledValues(now);
+          activeBass.amp.gain.setTargetAtTime(0.0001, now, 0.018);
+          activeBass.osc.stop(now + 0.12);
+        } catch (_) {}
+        activeBass = null;
+      }
+
+      function triggerBassNote(time, midi, durSec, accent = false, slideFromPrev = false, liveHold = false) {
+        if (!audioCtx || !partGain.bass) return;
+        const g = state.globals;
+        const pitchOffset = ((g.bassPitch - 64) / 64 * 12) + ((g.tuneOffset.bass || 0) / 12);
+        const freq = midiToFreq(midi + pitchOffset);
+        const lvl = computeLevelGain(g.bassLevel) * 0.45;
+        const waveType = g.bassWave === 'Sqr' ? 'square' : 'sawtooth';
+        const cutoffBase = 75 * Math.pow(44, g.bassCutoff / 127);
+        const resoQ = 0.9 + (g.bassReso / 127) * 14.5;
+        const envModRatio = 1 + (g.bassEnvMod / 127) * 9.5;
+        const decNorm = clamp((g.bassDecay + (g.decayOffset.bass || 0) * 0.5) / 127, 0, 1);
+        const decaySec = 0.065 + decNorm * 0.62;
+        const accNorm = accent ? (g.bassAccentAmt / 255) : 0;
+
+        // If sliding from an active voice, glide seamlessly!
+        if (slideFromPrev && activeBass) {
+          try {
+            activeBass.osc.frequency.cancelScheduledValues(time);
+            activeBass.osc.frequency.setTargetAtTime(freq, time, 0.022);
+            const peak = Math.min(12000, cutoffBase * envModRatio * (1 + accNorm * 0.75));
+            [activeBass.f1, activeBass.f2].forEach(f => {
+              f.frequency.cancelScheduledValues(time);
+              f.frequency.setTargetAtTime(accent ? peak : Math.max(cutoffBase * 1.4, peak * 0.7), time, 0.015);
+              f.frequency.exponentialRampToValueAtTime(Math.max(55, cutoffBase), time + Math.max(0.08, decaySec));
+            });
+            activeBass.amp.gain.cancelScheduledValues(time);
+            activeBass.amp.gain.setTargetAtTime(lvl * (1 + accNorm * 0.35), time, 0.008);
+            if (!liveHold) {
+              activeBass.amp.gain.setTargetAtTime(0.0001, time + Math.max(0.05, durSec * 0.92), 0.018);
+            }
+            return;
+          } catch (_) { activeBass = null; }
+        }
+
+        // Stop any previous voice cleanly
+        if (activeBass) releaseLiveBass();
+
+        const osc = audioCtx.createOscillator();
+        osc.type = waveType;
+        osc.frequency.setValueAtTime(freq, time);
+
+        const f1 = audioCtx.createBiquadFilter();
+        const f2 = audioCtx.createBiquadFilter();
+        f1.type = 'lowpass'; f2.type = 'lowpass';
+        f1.Q.value = resoQ * 0.68;
+        f2.Q.value = resoQ * 0.85;
+
+        const peak = Math.min(14000, cutoffBase * envModRatio * (1 + accNorm * 0.95));
+        const effDecay = accent ? Math.min(0.26, decaySec * 0.65) : decaySec;
+        [f1, f2].forEach(f => {
+          f.frequency.setValueAtTime(Math.max(55, cutoffBase), time);
+          f.frequency.linearRampToValueAtTime(peak, time + 0.005);
+          f.frequency.exponentialRampToValueAtTime(Math.max(55, cutoffBase), time + effDecay);
+        });
+
+        const amp = audioCtx.createGain();
+        amp.gain.setValueAtTime(0.0001, time);
+        amp.gain.linearRampToValueAtTime(lvl * (1 + accNorm * 0.42), time + 0.003);
+        if (!liveHold) {
+          amp.gain.setValueAtTime(lvl * (1 + accNorm * 0.34), time + Math.max(0.03, durSec * 0.85));
+          amp.gain.exponentialRampToValueAtTime(0.0001, time + Math.max(0.05, durSec + 0.04));
+        }
+
+        osc.connect(f1); f1.connect(f2); f2.connect(amp); amp.connect(partGain.bass);
+        osc.start(time);
+        if (!liveHold) {
+          osc.stop(time + Math.max(0.09, durSec + 0.12));
+          osc.onended = () => { if (activeBass && activeBass.osc === osc) activeBass = null; };
+        }
+        activeBass = { osc, f1, f2, amp };
+      }
+
+      // -------------------- DUAL-CLOCK POLYMETRIC SEQUENCER --------------------
+      function getRhythmStepDurationSec() {
+        const beat = 60 / state.globals.tempo;
+        if (state.globals.rhythmScale === '32') return beat / 8;
+        if (state.globals.rhythmScale === '8-3') return beat / 3;
+        if (state.globals.rhythmScale === '16-3') return beat / 6;
+        return beat / 4;
+      }
+
+      function getBassStepDurationSec() {
+        const beat = 60 / state.globals.tempo;
+        return state.globals.bassTriplet ? (beat / 3) : (beat / 4);
+      }
+
+      function sendMidiDrumOut(inst, vel) {
+        if (!state.midiEnabled || !state.globals.rhythmMidiCh || !state.midiOutputs.length) return;
+        const map = { bd: 36, sd: 38, cp: 50, tom: 47, ch: 42, oh: 46 };
+        const note = map[inst];
+        if (!note) return;
+        const ch = (state.globals.rhythmMidiCh - 1) & 0x0f;
+        state.midiOutputs.forEach(out => {
+          try {
+            out.send([0x90 | ch, note, clamp(Math.round(vel), 1, 127)]);
+            setTimeout(() => { try { out.send([0x80 | ch, note, 0]); } catch (_) {} }, 35);
+          } catch (_) {}
+        });
+      }
+
+      function sendMidiBassOut(note, vel, durSec) {
+        if (!state.midiEnabled || !state.globals.bassMidiCh || !state.midiOutputs.length) return;
+        const ch = (state.globals.bassMidiCh - 1) & 0x0f;
+        state.midiOutputs.forEach(out => {
+          try {
+            out.send([0x90 | ch, note & 0x7f, clamp(Math.round(vel), 1, 127)]);
+            setTimeout(() => { try { out.send([0x80 | ch, note & 0x7f, 0]); } catch (_) {} }, Math.max(30, durSec * 900));
+          } catch (_) {}
+        });
+      }
+
+      function sendMidiPcOut(idx) {
+        if (!state.midiEnabled || !state.globals.txPc || !state.midiOutputs.length) return;
+        const ch = (state.globals.pcCh - 1) & 0x0f;
+        state.midiOutputs.forEach(out => { try { out.send([0xC0 | ch, idx & 0x7f]); } catch (_) {} });
+      }
+
+      function scheduleRhythmStep(rStep, time) {
+        const p = getCurrentPattern();
+        const g = state.globals;
+        const baseStepSec = getRhythmStepDurationSec();
+        const swingRatio = ((Number(g.shuffle) || 0) + (Number(p.shuffle) || 0)) / 100;
+        const shuffleOffset = (rStep % 2 === 1) ? clamp(swingRatio * 0.65, -0.42, 0.42) * baseStepSec : 0;
+        const rawTime = time + shuffleOffset;
+        const effTime = Math.max(audioCtx.currentTime, Number.isFinite(rawTime) ? rawTime : audioCtx.currentTime);
+        const globalOk = () => (g.masterProb >= 100) || (Math.random() * 100 < g.masterProb);
+        const rAcc = Boolean(p.rhythmAccent[rStep]);
+
+        RHYTHM_INSTS.forEach(inst => {
+          if (g.mutes[inst]) return;
+          const st = p.rhythm[inst][rStep];
+          if (!st || !st.on) return;
+          if (!globalOk()) return;
+          if (st.prob < 100 && Math.random() * 100 >= st.prob) return;
+
+          if (st.sub === '1_2') {
+            triggerInstrumentSound(inst, effTime, st.vel, rAcc);
+            triggerInstrumentSound(inst, effTime + baseStepSec * 0.5, st.vel * 0.9, false);
+          } else if (st.sub === '1_3') {
+            for (let i = 0; i < 3; i++) triggerInstrumentSound(inst, effTime + baseStepSec * (i / 3), st.vel * (1 - i * 0.08), i === 0 && rAcc);
+          } else if (st.sub === '1_4') {
+            for (let i = 0; i < 4; i++) triggerInstrumentSound(inst, effTime + baseStepSec * (i / 4), st.vel * (1 - i * 0.06), i === 0 && rAcc);
+          } else if (st.sub === 'FLAn') {
+            triggerInstrumentSound(inst, effTime, st.vel * 0.55, false);
+            triggerInstrumentSound(inst, effTime + 0.018, st.vel, rAcc);
+          } else {
+            triggerInstrumentSound(inst, effTime, st.vel, rAcc);
+          }
+          sendMidiDrumOut(inst, st.vel);
+        });
+
+        const delayMs = Math.max(0, (effTime - audioCtx.currentTime) * 1000);
+        setTimeout(() => {
+          if (!state.playing) return;
+          state.displayStep = rStep;
+          updateStepLeds();
+        }, delayMs);
+      }
+
+      function scheduleBassStep(bStep, time) {
+        if (state.stepLoopMode || state.globals.mutes.bass) return;
+        const p = getCurrentPattern();
+        const g = state.globals;
+        const bDurBase = getBassStepDurationSec();
+        const swingRatio = ((Number(g.shuffle) || 0) + (Number(p.shuffle) || 0)) / 100;
+        const shuffleOffset = (bStep % 2 === 1) ? clamp(swingRatio * 0.65, -0.42, 0.42) * bDurBase : 0;
+        const rawTime = time + shuffleOffset;
+        const effTime = Math.max(audioCtx.currentTime, Number.isFinite(rawTime) ? rawTime : audioCtx.currentTime);
+        const globalOk = () => (g.masterProb >= 100) || (Math.random() * 100 < g.masterProb);
+
+        const bst = p.bass[bStep];
+        if (bst && bst.on && globalOk() && (bst.prob >= 100 || Math.random() * 100 < bst.prob)) {
+          let tieSteps = 0;
+          let cursor = (bStep + 1) % p.bassLast;
+          while (tieSteps < 8 && p.bass[cursor] && p.bass[cursor].tie && !p.bass[cursor].on) {
+            tieSteps++;
+            cursor = (cursor + 1) % p.bassLast;
+          }
+          const totalDur = bst.slide ? bDurBase * (1.12 + tieSteps) : bDurBase * (0.62 + tieSteps * 0.95);
+          triggerBassNote(effTime, bst.note, totalDur, bst.accent, state.lastBassSlide, false);
+          sendMidiBassOut(bst.note, bst.accent ? 120 : 96, totalDur);
+          state.lastBassSlide = bst.slide;
+        } else if (bst && !bst.tie) {
+          state.lastBassSlide = false;
+        }
+      }
+
+      function advanceRhythmPosition() {
+        const p = getCurrentPattern();
+        if (state.stepLoopMode && state.stepLoopSteps.size > 0) {
+          const arr = Array.from(state.stepLoopSteps).sort((a, b) => a - b);
+          const idx = arr.indexOf(state.rhythmStep);
+          state.rhythmStep = arr[(idx + 1) % arr.length];
+          return;
+        }
+        state.rhythmStep = (state.rhythmStep + 1) % p.rhythmLast;
+        if (state.rhythmStep === 0) {
+          if (state.fillQueued) {
+            state.fillQueued = false;
+            const prevIdx = getCurrentPatternIndex();
+            const fillIdx = state.currentBank * 16 + clamp(p.fillPtn, 0, 15);
+            state.queuedPattern = prevIdx;
+            state.currentBank = Math.floor(fillIdx / 16);
+            state.currentPtnInBank = fillIdx % 16;
+            state.bassStep = 0;
+            refreshAllUI();
+            return;
+          }
+          if (state.queuedPattern !== null && state.globals.patternSync !== 'OFF') {
+            const target = state.queuedPattern;
+            state.queuedPattern = null;
+            state.currentBank = Math.floor(target / 16);
+            state.currentPtnInBank = target % 16;
+            state.bassStep = 0;
+            state.nextBassTime = state.nextRhythmTime;
+            sendMidiPcOut(target);
+            refreshAllUI();
+            return;
+          }
+          if (state.globals.patternSync === 'ALLy') {
+            state.bassStep = 0;
+            state.nextBassTime = state.nextRhythmTime;
+          }
+        }
+      }
+
+      function advanceBassPosition() {
+        const p = getCurrentPattern();
+        state.bassStep = (state.bassStep + 1) % p.bassLast;
+        if (state.bassStep === 0 && state.queuedPattern !== null && state.globals.patternSync === 'OFF') {
+          const target = state.queuedPattern;
+          state.queuedPattern = null;
+          state.currentBank = Math.floor(target / 16);
+          state.currentPtnInBank = target % 16;
+          sendMidiPcOut(target);
+          refreshAllUI();
+        }
+      }
+
+      function schedulerTick() {
+        if (!state.playing || !audioCtx) return;
+        const lookahead = 0.105;
+        if (audioCtx.currentTime - state.nextRhythmTime > 0.5) {
+          state.nextRhythmTime = audioCtx.currentTime + 0.02;
+          state.nextBassTime = audioCtx.currentTime + 0.02;
+          state.nextMidiClockTime = audioCtx.currentTime + 0.02;
+        }
+        while (state.nextRhythmTime < audioCtx.currentTime + lookahead) {
+          try { scheduleRhythmStep(state.rhythmStep, state.nextRhythmTime); } catch (e) { console.error(e); }
+          state.nextRhythmTime += getRhythmStepDurationSec();
+          advanceRhythmPosition();
+        }
+        while (state.nextBassTime < audioCtx.currentTime + lookahead) {
+          try { scheduleBassStep(state.bassStep, state.nextBassTime); } catch (e) { console.error(e); }
+          state.nextBassTime += getBassStepDurationSec();
+          advanceBassPosition();
+        }
+        const clockInterval = (60 / state.globals.tempo) / 24;
+        while (state.nextMidiClockTime < audioCtx.currentTime + lookahead) {
+          if (state.midiEnabled && state.midiOutputs.length) {
+            state.midiOutputs.forEach(out => { try { out.send([0xF8]); } catch (_) {} });
+          }
+          state.nextMidiClockTime += clockInterval;
+        }
+      }
+
+      function startPlayback() {
+        if (!state.powered) return;
+        ensureAudio();
+        if (!audioCtx || state.playing) return;
+        state.playing = true;
+        state.kybdStepEdit = false;
+        state.rhythmStep = 0;
+        state.bassStep = 0;
+        state.lastBassSlide = false;
+        const t0 = audioCtx.currentTime + 0.04;
+        state.nextRhythmTime = t0;
+        state.nextBassTime = t0;
+        state.nextMidiClockTime = t0;
+        if (state.midiEnabled && state.midiOutputs.length) {
+          state.midiOutputs.forEach(out => { try { out.send([0xFA]); } catch (_) {} });
+        }
+        if (state.schedulerTimer) clearInterval(state.schedulerTimer);
+        state.schedulerTimer = setInterval(schedulerTick, 20);
+        refreshAllUI();
+      }
+
+      function stopPlayback() {
+        state.playing = false;
+        if (state.schedulerTimer) {
+          clearInterval(state.schedulerTimer);
+          state.schedulerTimer = null;
+        }
+        if (state.midiEnabled && state.midiOutputs.length) {
+          state.midiOutputs.forEach(out => { try { out.send([0xFC]); } catch (_) {} });
+        }
+        state.displayStep = -1;
+        state.fillQueued = false;
+        state.lastBassSlide = false;
+        releaseLiveBass();
+        refreshAllUI();
+      }
+
+      // -------------------- 7-SEGMENT SVG LED DISPLAY --------------------
+      const SEG_POLYS = [
+        '6,3 24,3 21,7 9,7',        // a
+        '25,4 28,7 26,20 22,18 24,8',// b
+        '22,26 26,24 24,38 20,41 19,37', // c
+        '5,42 19,42 22,38 8,38',    // d
+        '4,24 8,26 6,37 3,41 2,38', // e
+        '6,7 10,8 8,19 4,21 5,8',   // f
+        '7,20 21,20 24,22 20,25 7,25 4,22' // g
+      ];
+      let ledDigitEls = [];
+
+      function initLedDisplay() {
+        const svg = $('ledSvg');
+        if (!svg) return;
+        svg.innerHTML = '';
+        ledDigitEls = [];
+        for (let d = 0; d < 4; d++) {
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          g.setAttribute('transform', `translate(${10 + d * 42}, 3)`);
+          const segs = SEG_POLYS.map(pts => {
+            const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+            poly.setAttribute('points', pts);
+            poly.setAttribute('fill', '#2a0909');
+            g.appendChild(poly);
+            return poly;
+          });
+          const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          dot.setAttribute('cx', '31');
+          dot.setAttribute('cy', '40');
+          dot.setAttribute('r', '2.8');
+          dot.setAttribute('fill', '#2a0909');
+          g.appendChild(dot);
+          svg.appendChild(g);
+          ledDigitEls.push({ segs, dot });
+        }
+      }
+
+      function renderLedText(rawStr) {
+        if (!ledDigitEls.length) return;
+        const chars = [];
+        const dots = [false, false, false, false];
+        if (!state.powered) {
+          ledDigitEls.forEach(({ segs, dot }) => {
+            segs.forEach(p => { p.setAttribute('fill', '#190505'); p.style.filter = 'none'; });
+            dot.setAttribute('fill', '#190505'); dot.style.filter = 'none';
+          });
+          return;
+        }
+        const s = String(rawStr || '    ');
+        for (let i = 0; i < s.length && chars.length < 4; i++) {
+          const ch = s[i];
+          if (ch === '.' && chars.length > 0) {
+            dots[chars.length - 1] = true;
+          } else {
+            chars.push(ch);
+          }
+        }
+        while (chars.length < 4) chars.push(' ');
+        for (let d = 0; d < 4; d++) {
+          const mask = SEG_MAP[chars[d]] ?? 0;
+          const { segs, dot } = ledDigitEls[d];
+          segs.forEach((p, idx) => {
+            const on = (mask & (1 << idx)) !== 0;
+            p.setAttribute('fill', on ? '#ff3a3a' : '#2d0b0b');
+            p.style.filter = on ? 'drop-shadow(0 0 4px rgba(255,48,48,0.85))' : 'none';
+          });
+          dot.setAttribute('fill', dots[d] ? '#ff3a3a' : '#2d0b0b');
+          dot.style.filter = dots[d] ? 'drop-shadow(0 0 4px rgba(255,48,48,0.85))' : 'none';
+        }
+      }
+
+      function updateLedDisplay() {
+        if (!state.powered) return renderLedText('    ');
+        if (state.tempMsg !== null) return renderLedText(state.tempMsg);
+        if (state.activeOverlay) {
+          const ov = state.activeOverlay;
+          if (ov.mode === 'menu') return renderLedText(MENU_ITEMS[state.menuIdx].id);
+          if (ov.mode === 'menuVal') return renderLedText(getMenuDisplayVal(MENU_ITEMS[state.menuIdx].id));
+          if (ov.mode === 'shuffle') return renderLedText(String(getCurrentPattern().shuffle).padStart(4, ' '));
+          if (ov.mode === 'last') {
+            const p = getCurrentPattern();
+            const v = state.selectedInst === 'bass' ? p.bassLast : p.rhythmLast;
+            return renderLedText(`L.${String(v).padStart(2, ' ')}`);
+          }
+          if (ov.mode === 'fillPtn') return renderLedText(`F.${String(getCurrentPattern().fillPtn + 1).padStart(2, ' ')}`);
+          if (ov.mode === 'delay') return renderLedText(state.globals.delaySync ? DELAY_SYNC_TABLE[state.globals.delayTimeIdx].label : String(state.globals.delayTimeMs).padStart(4, ' '));
+          if (ov.mode === 'reverb') return renderLedText(`r.${String(state.globals.reverbTime).padStart(2, ' ')}`);
+          if (ov.mode === 'write') return renderLedText(state.writeScope === 'Ptn' ? 'Ptn ' : 'ALL ');
+          if (ov.mode === 'resetConfirm') return renderLedText('rSt?');
+        }
+        if (state.patternMode) return renderLedText(`P${state.currentBank + 1}.${String(state.currentPtnInBank + 1).padStart(2, '0')}`);
+        return renderLedText(state.globals.tempo.toFixed(1).padStart(5, ' '));
+      }
+
+      // -------------------- OSCILLOSCOPE --------------------
+      function resizeScope() {
+        const cv = $('scopeCanvas');
+        if (!cv) return;
+        const rect = cv.getBoundingClientRect();
+        const w = Math.max(120, Math.round(rect.width || 180));
+        const h = Math.max(28, Math.round(rect.height || 36));
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        cv.width = w * dpr;
+        cv.height = h * dpr;
+      }
+
+      function drawScope() {
+        const cv = $('scopeCanvas');
+        if (cv) {
+          const ctx = cv.getContext('2d');
+          const w = cv.width;
+          const h = cv.height;
+          if (w > 0 && h > 0) {
+            ctx.fillStyle = '#070a09';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = 'rgba(0,230,91,0.14)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(0, h / 2);
+            ctx.lineTo(w, h / 2);
+            ctx.stroke();
+
+            if (state.powered && analyserNode) {
+              const data = new Uint8Array(analyserNode.fftSize);
+              analyserNode.getByteTimeDomainData(data);
+              ctx.strokeStyle = '#38ff85';
+              ctx.lineWidth = Math.max(1.5, (window.devicePixelRatio || 1) * 1.15);
+              ctx.beginPath();
+              for (let i = 0; i < data.length; i++) {
+                const x = (i / (data.length - 1)) * w;
+                const y = (data[i] / 255) * h;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+              }
+              ctx.stroke();
+            } else {
+              ctx.strokeStyle = 'rgba(0,230,91,0.45)';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(0, h / 2);
+              ctx.lineTo(w, h / 2);
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(drawScope);
+      }
+
+      // -------------------- KNOBS UI --------------------
+      function getKnobActiveParam(knobEl) {
+        const id = knobEl.id;
+        if (id === 'knobBdTune') return state.bdDecayEdit ? 'bdDecay' : 'bdTune';
+        if (id === 'knobSdTune') return state.sdDecayEdit ? 'sdDecay' : 'sdTune';
+        if (id === 'knobTcTune') return state.selectedInst === 'cp' ? 'cpTune' : 'tomTune';
+        if (id === 'knobHhDecay') return state.selectedInst === 'oh' ? 'ohDecay' : 'chDecay';
+        return knobEl.dataset.param;
+      }
+
+      function renderKnobArc(svg, norm) {
+        if (!svg) return;
+        const startA = -135 * (Math.PI / 180);
+        const endA = 135 * (Math.PI / 180);
+        const curA = startA + norm * (endA - startA);
+        const cx = 30, cy = 30, r = 25;
+        const pt = (a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
+        const arc = (a1, a2) => {
+          const [x1, y1] = pt(a1);
+          const [x2, y2] = pt(a2);
+          const large = (a2 - a1) > Math.PI ? 1 : 0;
+          return `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+        };
+        svg.innerHTML = `
+          <path d="${arc(startA, endA)}" fill="none" stroke="#252c34" stroke-width="3.2" stroke-linecap="round"/>
+          ${norm > 0.005 ? `<path d="${arc(startA, curA)}" fill="none" stroke="#00e65b" stroke-width="3.2" stroke-linecap="round"/>` : ''}
+        `;
+      }
+
+      function updateAllKnobsVisual() {
+        document.querySelectorAll('.knob-unit').forEach(el => {
+          const param = getKnobActiveParam(el);
+          const meta = KNOB_META[param];
+          if (!meta) return;
+          const val = Number(state.globals[param] ?? meta.def);
+          const norm = clamp((val - meta.min) / (meta.max - meta.min), 0, 1);
+          const deg = -135 + norm * 270;
+          const cap = el.querySelector('.knob-cap');
+          if (cap) cap.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+          renderKnobArc(el.querySelector('.knob-arc-svg'), norm);
+        });
+        if ($('lblBdTune')) $('lblBdTune').textContent = state.bdDecayEdit ? 'DECAY' : 'TUNE';
+        if ($('lblSdTune')) $('lblSdTune').textContent = state.sdDecayEdit ? 'DECAY' : 'TUNE';
+        if ($('lblTcTune')) $('lblTcTune').textContent = state.selectedInst === 'cp' ? 'CLAP TUNE' : 'TOM TUNE';
+        if ($('lblHhDecay')) $('lblHhDecay').textContent = state.selectedInst === 'oh' ? 'OH DECAY' : 'CH DECAY';
+      }
+
+      function adjustEncoderDelta(delta) {
+        if (!state.powered) return;
+        const p = getCurrentPattern();
+        const g = state.globals;
+
+        // Holding a step button + turning VALUE adjusts step prob / vel / note / acc / slide
+        if (state.heldStep !== null) {
+          state.heldStepModified = true;
+          const absIdx = state.heldStep + state.page * 16;
+          if (state.selectedInst === 'bass') {
+            const st = p.bass[absIdx];
+            if (state.heldStepEditMode === 'acc') {
+              st.accent = delta > 0;
+              setTempDisplay(st.accent ? 'A.On' : 'A.OF', 450);
+            } else if (state.heldStepEditMode === 'sld') {
+              st.slide = delta > 0;
+              setTempDisplay(st.slide ? 'SL.On' : 'SL.OF', 450);
+            } else if (state.heldStepEditMode === 'tie') {
+              st.tie = delta > 0; if (st.tie) st.on = false;
+              setTempDisplay(st.tie ? 'tI.On' : 'tI.OF', 450);
+            } else {
+              st.on = true;
+              st.note = clamp(st.note + delta, 24, 72);
+              const oct = Math.floor(st.note / 12) - 1;
+              setTempDisplay(`${NOTE_NAMES[st.note % 12]}${oct}`.padEnd(4, ' '), 500);
+            }
+          } else {
+            const st = p.rhythm[state.selectedInst][absIdx];
+            if (state.heldStepEditMode === 'vel') {
+              st.vel = clamp(st.vel + delta * 4, 1, 127);
+              setTempDisplay(`v${String(st.vel).padStart(3, ' ')}`, 450);
+            } else {
+              st.prob = clamp(st.prob + delta * 5, 0, 100);
+              setTempDisplay(`P${String(st.prob).padStart(3, ' ')}`, 450);
+            }
+          }
+          refreshAllUI();
+          return;
+        }
+
+        // Holding an instrument button + turning VALUE rotates its pattern left/right!
+        if (state.heldInst !== null) {
+          state.heldInstUsedCombo = true;
+          const dir = delta > 0 ? 1 : -1;
+          if (state.heldInst === 'bass') {
+            const len = p.bassLast;
+            const slice = p.bass.slice(0, len);
+            if (dir > 0) slice.unshift(slice.pop()); else slice.push(slice.shift());
+            for (let i = 0; i < len; i++) p.bass[i] = slice[i];
+          } else {
+            const len = p.rhythmLast;
+            const slice = p.rhythm[state.heldInst].slice(0, len);
+            if (dir > 0) slice.unshift(slice.pop()); else slice.push(slice.shift());
+            for (let i = 0; i < len; i++) p.rhythm[state.heldInst][i] = slice[i];
+          }
+          setTempDisplay(dir > 0 ? 'SH.r ' : 'SH.L ', 400);
+          refreshAllUI();
+          return;
+        }
+
+        // Holding PATTERN + VALUE = Master probability
+        if (state.patternHeld) {
+          state.patternComboUsed = true;
+          g.masterProb = clamp(g.masterProb + delta * 5, 0, 100);
+          setTempDisplay(`MP.${String(g.masterProb).padStart(2, ' ')}`, 600);
+          return;
+        }
+
+        // Active overlays
+        if (state.activeOverlay) {
+          const ov = state.activeOverlay;
+          if (ov.mode === 'menu') {
+            state.menuIdx = (state.menuIdx + delta + MENU_ITEMS.length) % MENU_ITEMS.length;
+          } else if (ov.mode === 'menuVal') {
+            adjustMenuVal(MENU_ITEMS[state.menuIdx].id, delta);
+            return;
+          } else if (ov.mode === 'shuffle') {
+            p.shuffle = clamp(p.shuffle + delta * 2, -50, 50);
+          } else if (ov.mode === 'last') {
+            if (state.selectedInst === 'bass') p.bassLast = clamp(p.bassLast + delta, 1, 32);
+            else p.rhythmLast = clamp(p.rhythmLast + delta, 1, 32);
+          } else if (ov.mode === 'fillPtn') {
+            p.fillPtn = clamp(p.fillPtn + delta, 0, 15);
+          } else if (ov.mode === 'delay') {
+            if (g.delaySync) g.delayTimeIdx = clamp(g.delayTimeIdx + delta, 0, DELAY_SYNC_TABLE.length - 1);
+            else g.delayTimeMs = clamp(g.delayTimeMs + delta * 15, 40, 1200);
+            refreshAudioParams(false);
+          } else if (ov.mode === 'reverb') {
+            g.reverbTime = clamp(g.reverbTime + delta * 3, 0, 127);
+            refreshAudioParams(true);
+          } else if (ov.mode === 'write') {
+            state.writeScope = state.writeScope === 'Ptn' ? 'ALL' : 'Ptn';
+          }
+          refreshAllUI();
+          return;
+        }
+
+        // Default: Adjust BPM Tempo!
+        g.tempo = Math.round(clamp(g.tempo + delta * (isShiftActive() ? 5 : 1), 40, 300) * 10) / 10;
+        refreshAudioParams(false);
+        updateAllKnobsVisual();
+        updateLedDisplay();
+      }
+
+      function bindKnobInteractions() {
+        document.querySelectorAll('.knob-unit').forEach(el => {
+          let dragging = false;
+          let lastY = 0;
+          let encoderAccum = 0;
+
+          el.addEventListener('pointerdown', (e) => {
+            if (!state.powered) return;
+            ensureAudio();
+            e.preventDefault();
+            dragging = true;
+            lastY = e.clientY;
+            encoderAccum = 0;
+            el.setPointerCapture(e.pointerId);
+          });
+
+          el.addEventListener('pointermove', (e) => {
+            if (!dragging) return;
+            const dy = lastY - e.clientY;
+            lastY = e.clientY;
+            const param = getKnobActiveParam(el);
+            if (el.id === 'knobTempo') {
+              encoderAccum += dy;
+              if (Math.abs(encoderAccum) >= 6) {
+                const steps = Math.trunc(encoderAccum / 6);
+                encoderAccum -= steps * 6;
+                adjustEncoderDelta(steps);
+              }
+              return;
+            }
+            const meta = KNOB_META[param];
+            if (!meta) return;
+            const speed = e.shiftKey ? 0.25 : 0.72;
+            const next = clamp(state.globals[param] + dy * speed, meta.min, meta.max);
+            state.globals[param] = Math.round(next);
+            refreshAudioParams(false);
+            updateAllKnobsVisual();
+            setTempDisplay(String(state.globals[param]).padStart(4, ' '), 420);
+          });
+
+          const endDrag = () => { dragging = false; };
+          el.addEventListener('pointerup', endDrag);
+          el.addEventListener('pointercancel', endDrag);
+
+          el.addEventListener('wheel', (e) => {
+            if (!state.powered) return;
+            ensureAudio();
+            e.preventDefault();
+            const dir = e.deltaY < 0 ? 1 : -1;
+            if (el.id === 'knobTempo') {
+              adjustEncoderDelta(dir);
+            } else {
+              const param = getKnobActiveParam(el);
+              const meta = KNOB_META[param];
+              if (!meta) return;
+              state.globals[param] = clamp(state.globals[param] + dir * (e.shiftKey ? 1 : 4), meta.min, meta.max);
+              refreshAudioParams(false);
+              updateAllKnobsVisual();
+              setTempDisplay(String(state.globals[param]).padStart(4, ' '), 420);
+            }
+          }, { passive: false });
+
+          el.addEventListener('dblclick', () => {
+            if (!state.powered) return;
+            const param = getKnobActiveParam(el);
+            const meta = KNOB_META[param];
+            if (!meta) return;
+            state.globals[param] = meta.def;
+            refreshAudioParams(false);
+            updateAllKnobsVisual();
+            setTempDisplay(meta.fmt ? meta.fmt(meta.def) : String(meta.def).padStart(4, ' '), 550);
+          });
+        });
+      }
+
+      // -------------------- MENU VALUE GET / SET (ALL 46 ITEMS) --------------------
+      function getMenuDisplayVal(id) {
+        const g = state.globals;
+        const inst = state.selectedInst;
+        switch (id) {
+          case 'MUtE': return g.mutes[inst] ? 'OFF ' : 'On  ';
+          case 'GAIn': return String(g.gain[inst] ?? 100).padStart(4, ' ');
+          case 'tUnE': return String(g.tuneOffset[inst] ?? 0).padStart(4, ' ');
+          case 'dECY': return String(g.decayOffset[inst] ?? 0).padStart(4, ' ');
+          case 'PAn': {
+            const pv = g.pan[inst] || 0;
+            return pv === 0 ? ' C0 ' : (pv < 0 ? `L${String(Math.abs(pv)).padStart(2, ' ')} ` : `r${String(pv).padStart(2, ' ')} `);
+          }
+          case 'AtK':  return String(g.bdAttack ?? 145).padStart(4, ' ');
+          case 'SnPy': return String(g.sdSnappy ?? 160).padStart(4, ' ');
+          case 'CoIr': return String(g.tomColor ?? 0).padStart(4, ' ');
+          case 'tON':  return g.tomSound;
+          case 'CLAP': return g.clapSound.padEnd(4, ' ');
+          case 'OHtP': return g.ohSync ? 'On  ' : 'OFF ';
+          case 'bLAv': return g.bassWave === 'Sqr' ? 'Sqr ' : 'SAw ';
+          case 'rACC': return g.rhythmAccentAmt === 0 ? 'OFF ' : String(g.rhythmAccentAmt).padStart(4, ' ');
+          case 'bACC': return g.bassAccentAmt === 0 ? 'OFF ' : String(g.bassAccentAmt).padStart(4, ' ');
+          case 'PSYn': return g.patternSync;
+          case 'rSCL': return g.rhythmScale.padEnd(4, ' ');
+          case 'btrI': return g.bassTriplet ? 'On  ' : 'OFF ';
+          case 'OdOn': return g.odOn[inst] ? 'On  ' : 'OFF ';
+          case 'Oddr': return String(g.odDrive).padStart(4, ' ');
+          case 'OdLv': return String(g.odLevel[inst] ?? 90).padStart(4, ' ');
+          case 'dSyn': return g.delaySync ? 'On  ' : 'OFF ';
+          case 'd.rSE':return String(g.delayToRevSend).padStart(4, ' ');
+          case 'd.tIn':return g.delaySync ? DELAY_SYNC_TABLE[g.delayTimeIdx].label : String(g.delayTimeMs).padStart(4, ' ');
+          case 'r.tIn':return String(g.reverbTime).padStart(4, ' ');
+          case 'SC':   return g.scDepth === 0 ? 'OFF ' : String(g.scDepth).padStart(4, ' ');
+          case 'SCdG': {
+            const v = g.scAmt[state.scTarget] || 0;
+            return v === 0 ? 'OFF ' : (v < 0 ? `dv.${Math.abs(v)}` : `Gt.${v}`);
+          }
+          case 'SCtI': return (g.scTimeRatio || 1.0).toFixed(1).padStart(4, ' ');
+          case 'SCSr': return INST_SHORT[g.scSource];
+          case 'cLk':  return String(g.syncClock).padStart(4, ' ');
+          case 'r.Ch': return g.rhythmMidiCh === 0 ? 'OFF ' : String(g.rhythmMidiCh).padStart(4, ' ');
+          case 'b.Ch': return g.bassMidiCh === 0 ? 'OFF ' : String(g.bassMidiCh).padStart(4, ' ');
+          case 'tXPc': return g.txPc ? 'On  ' : 'OFF ';
+          case 'rXPc': return g.rxPc ? 'On  ' : 'OFF ';
+          case 'Pc.Ch':return String(g.pcCh).padStart(4, ' ');
+          case 'SYnC': return g.midiSync;
+          case 'thrv': return g.midiThru ? 'On  ' : 'OFF ';
+          case 'USbd': return g.usbDirectOut === 0 ? 'OFF ' : String(g.usbDirectOut).padStart(4, ' ');
+          case 'ALnk': return g.airaLink ? 'On  ' : 'OFF ';
+          case 'LvrC': return g.levelCurve;
+          case 'rLod': case 'rLdr': case 'rLdb': case 'rSt': return 'Entr';
+          case 'COPY': case 'CPYr': case 'CPYb':
+            return `P${Math.floor(state.copyDest / 16) + 1}${String((state.copyDest % 16) + 1).padStart(2, '0')}`;
+          default: return '----';
+        }
+      }
+
+      function adjustMenuVal(id, delta) {
+        const g = state.globals;
+        const inst = state.selectedInst;
+        switch (id) {
+          case 'MUtE': g.mutes[inst] = !g.mutes[inst]; break;
+          case 'GAIn': g.gain[inst] = clamp((g.gain[inst] ?? 100) + delta * 5, 0, 200); break;
+          case 'tUnE': g.tuneOffset[inst] = clamp((g.tuneOffset[inst] ?? 0) + delta * 4, -128, 127); break;
+          case 'dECY': g.decayOffset[inst] = clamp((g.decayOffset[inst] ?? 0) + delta * 4, -128, 127); break;
+          case 'PAn':  g.pan[inst] = clamp((g.pan[inst] ?? 0) + delta * 4, -64, 63); break;
+          case 'AtK':  g.bdAttack = clamp((g.bdAttack ?? 145) + delta * 8, 0, 255); break;
+          case 'SnPy': g.sdSnappy = clamp((g.sdSnappy ?? 160) + delta * 8, 0, 255); break;
+          case 'CoIr': g.tomColor = clamp((g.tomColor ?? 0) + delta * 6, -128, 127); break;
+          case 'tON':  g.tomSound = TOM_SOUNDS[(TOM_SOUNDS.indexOf(g.tomSound) + delta + 100 * TOM_SOUNDS.length) % TOM_SOUNDS.length]; break;
+          case 'CLAP': g.clapSound = CLAP_SOUNDS[(CLAP_SOUNDS.indexOf(g.clapSound) + delta + 100 * CLAP_SOUNDS.length) % CLAP_SOUNDS.length]; break;
+          case 'OHtP': g.ohSync = !g.ohSync; break;
+          case 'bLAv': g.bassWave = g.bassWave === 'SAW' ? 'Sqr' : 'SAW'; break;
+          case 'rACC': g.rhythmAccentAmt = clamp(g.rhythmAccentAmt + delta * 5, 0, 255); break;
+          case 'bACC': g.bassAccentAmt = clamp(g.bassAccentAmt + delta * 5, 0, 255); break;
+          case 'PSYn': {
+            const opts = ['OFF', 'OnCE', 'ALLy'];
+            g.patternSync = opts[(opts.indexOf(g.patternSync) + delta + 300) % 3];
+            break;
+          }
+          case 'rSCL': g.rhythmScale = RHYTHM_SCALES[(RHYTHM_SCALES.indexOf(g.rhythmScale) + delta + 400) % 4]; break;
+          case 'btrI': g.bassTriplet = !g.bassTriplet; break;
+          case 'OdOn': g.odOn[inst] = !g.odOn[inst]; break;
+          case 'Oddr': g.odDrive = clamp(g.odDrive + delta * 3, 0, 127); break;
+          case 'OdLv': g.odLevel[inst] = clamp((g.odLevel[inst] ?? 90) + delta * 4, 0, 127); break;
+          case 'dSyn': g.delaySync = !g.delaySync; break;
+          case 'd.rSE':g.delayToRevSend = clamp(g.delayToRevSend + delta * 3, 0, 127); break;
+          case 'd.tIn':
+            if (g.delaySync) g.delayTimeIdx = clamp(g.delayTimeIdx + delta, 0, DELAY_SYNC_TABLE.length - 1);
+            else g.delayTimeMs = clamp(g.delayTimeMs + delta * 15, 40, 1200);
+            break;
+          case 'r.tIn': g.reverbTime = clamp(g.reverbTime + delta * 3, 0, 127); refreshAudioParams(true); refreshAllUI(); return;
+          case 'SC':    g.scDepth = clamp(g.scDepth + delta * 2, 0, 100); break;
+          case 'SCdG':  g.scAmt[state.scTarget] = clamp((g.scAmt[state.scTarget] || 0) + delta * 2, -50, 50); break;
+          case 'SCtI':  g.scTimeRatio = Math.round(clamp((g.scTimeRatio || 1.0) + delta * 0.1, 0.5, 2.0) * 10) / 10; break;
+          case 'SCSr': {
+            const idx = RHYTHM_INSTS.indexOf(g.scSource);
+            g.scSource = RHYTHM_INSTS[(idx + delta + 600) % RHYTHM_INSTS.length];
+            break;
+          }
+          case 'cLk': {
+            const idx = SYNC_CLOCK_OPTIONS.indexOf(g.syncClock);
+            g.syncClock = SYNC_CLOCK_OPTIONS[(idx + delta + 800) % SYNC_CLOCK_OPTIONS.length];
+            break;
+          }
+          case 'r.Ch': g.rhythmMidiCh = clamp(g.rhythmMidiCh + delta, 0, 16); break;
+          case 'b.Ch': g.bassMidiCh = clamp(g.bassMidiCh + delta, 0, 16); break;
+          case 'tXPc': g.txPc = !g.txPc; break;
+          case 'rXPc': g.rxPc = !g.rxPc; break;
+          case 'Pc.Ch':g.pcCh = clamp(g.pcCh + delta, 1, 16); break;
+          case 'SYnC': g.midiSync = MIDI_SYNC_MODES[(MIDI_SYNC_MODES.indexOf(g.midiSync) + delta + 400) % 4]; break;
+          case 'thrv': g.midiThru = !g.midiThru; break;
+          case 'USbd': g.usbDirectOut = clamp(g.usbDirectOut + delta * 4, 0, 127); break;
+          case 'ALnk': g.airaLink = !g.airaLink; break;
+          case 'LvrC': g.levelCurve = g.levelCurve === 'nrN' ? 'SPL' : 'nrN'; break;
+          case 'COPY': case 'CPYr': case 'CPYb': state.copyDest = clamp(state.copyDest + delta, 0, 63); break;
+        }
+        refreshAudioParams(false);
+        refreshAllUI();
+      }
+
+      function reloadPatternScope(scope) {
+        const idx = getCurrentPatternIndex();
+        const saved = (state.savedPatterns && state.savedPatterns[idx]) || buildFactoryPatterns()[idx];
+        if (!saved) return;
+        const p = state.patterns[idx];
+        if (scope === 'all') {
+          state.patterns[idx] = cloneDeep(saved);
+          setTempDisplay('rLod');
+          showToast('Reloaded full pattern from last save');
+        } else if (scope === 'rhythm') {
+          p.rhythm = cloneDeep(saved.rhythm);
+          p.rhythmAccent = cloneDeep(saved.rhythmAccent);
+          p.rhythmLast = saved.rhythmLast;
+          setTempDisplay('rLdr');
+          showToast('Reloaded rhythm part');
+        } else {
+          p.bass = cloneDeep(saved.bass);
+          p.bassLast = saved.bassLast;
+          setTempDisplay('rLdb');
+          showToast('Reloaded bass part');
+        }
+        refreshAllUI();
+      }
+
+      // -------------------- SEQUENCER DECK BUILD & UPDATES --------------------
+      function buildSequencerDeck() {
+        const grid = $('t8KeysGrid');
+        const strip = $('linearStepStrip');
+        if (!grid || !strip) return;
+
+        grid.innerHTML = '';
+        strip.innerHTML = '';
+
+        STEP_BUTTON_DEFS.forEach(def => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `seq-key ${def.cls}`;
+          btn.dataset.step = String(def.step);
+          btn.style.gridColumn = def.col;
+          btn.style.gridRow = String(def.row);
+          btn.innerHTML = `
+            <div class="seq-key-top">
+              <span>${def.step + 1}</span>
+              <span class="seq-led"></span>
+            </div>
+            <div class="seq-key-label">${def.label}</div>
+            <div class="seq-key-shift">${def.shift}</div>
+            <span class="kb-hint">${def.kb}</span>
+          `;
+
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            state.heldStep = def.step;
+            state.heldStepModified = false;
+            handleStepPress(def.step);
+          });
+          const endStep = () => {
+            if (state.kybdMode && !state.kybdStepEdit && def.step <= 12) {
+              releaseLiveBass();
+            }
+            if (state.heldStep === def.step) state.heldStep = null;
+          };
+          btn.addEventListener('pointerup', endStep);
+          btn.addEventListener('pointerleave', endStep);
+          btn.addEventListener('pointercancel', endStep);
+          grid.appendChild(btn);
+        });
+
+        for (let i = 0; i < 16; i++) {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = `lin-step ${i % 4 === 0 ? 'beat-start' : ''}`;
+          cell.dataset.step = String(i);
+          cell.textContent = String(i + 1);
+          cell.title = `Step ${i + 1} (click to toggle)`;
+          cell.addEventListener('click', () => handleStepPress(i));
+          strip.appendChild(cell);
+        }
+      }
+
+      function updateStepLeds() {
+        const p = getCurrentPattern();
+        const inst = state.selectedInst;
+        const maxLast = inst === 'bass' ? p.bassLast : p.rhythmLast;
+        const offset = state.page * 16;
+
+        document.querySelectorAll('.seq-key').forEach(btn => {
+          const step = Number(btn.dataset.step);
+          const abs = step + offset;
+          btn.classList.remove('step-on', 'step-accent', 'step-sub', 'step-slide', 'step-playhead', 'step-beyond', 'step-loop', 'step-edit-cur');
+
+          if (state.patternMode) {
+            if (step === state.currentPtnInBank) btn.classList.add('step-on');
+            if (state.queuedPattern !== null && (state.queuedPattern % 16) === step) btn.classList.add('step-accent');
+            return;
+          }
+          if (abs >= maxLast) btn.classList.add('step-beyond');
+
+          if (state.accentMode && inst !== 'bass') {
+            if (p.rhythmAccent[abs]) btn.classList.add('step-accent');
+          } else if (inst === 'bass') {
+            const b = p.bass[abs];
+            if (b && b.on) btn.classList.add(b.accent ? 'step-accent' : 'step-on');
+            if (b && b.slide) btn.classList.add('step-slide');
+            if (state.kybdStepEdit && abs === state.kybdEditStep) btn.classList.add('step-edit-cur');
+          } else {
+            const r = p.rhythm[inst][abs];
+            if (r && r.on) btn.classList.add(p.rhythmAccent[abs] ? 'step-accent' : 'step-on');
+            if (r && r.sub !== 'OFF') btn.classList.add('step-sub');
+          }
+
+          if (state.stepLoopMode && state.stepLoopSteps.has(abs)) btn.classList.add('step-loop');
+          if (state.playing && state.displayStep === abs) btn.classList.add('step-playhead');
+        });
+
+        document.querySelectorAll('.lin-step').forEach(el => {
+          const step = Number(el.dataset.step);
+          const abs = step + offset;
+          el.classList.remove('on', 'acc', 'tie', 'playhead', 'beyond');
+          el.textContent = String(abs + 1);
+          if (abs >= maxLast) el.classList.add('beyond');
+          if (inst === 'bass') {
+            const b = p.bass[abs];
+            if (b && b.on) el.classList.add(b.accent ? 'acc' : 'on');
+            else if (b && b.tie) el.classList.add('tie');
+          } else {
+            const r = p.rhythm[inst][abs];
+            if (r && r.on) el.classList.add(p.rhythmAccent[abs] ? 'acc' : 'on');
+          }
+          if (state.playing && state.displayStep === abs) el.classList.add('playhead');
+        });
+      }
+
+      // -------------------- SHIFT FUNCTIONS & STEP HANDLERS --------------------
+      function executeShiftStepFunction(stepNum) {
+        const p = getCurrentPattern();
+        const g = state.globals;
+        switch (stepNum) {
+          case 0: // EXIT
+            state.activeOverlay = null;
+            state.kybdStepEdit = false;
+            state.patternMode = false;
+            state.stepLoopMode = false;
+            state.stepLoopSteps.clear();
+            setTempDisplay('End ', 450);
+            break;
+          case 1: // ENTER
+            if (state.activeOverlay) {
+              const ov = state.activeOverlay;
+              if (ov.mode === 'menu') {
+                const itemId = MENU_ITEMS[state.menuIdx].id;
+                if (itemId === 'rSt') state.activeOverlay = { mode: 'resetConfirm' };
+                else if (itemId === 'rLod') { reloadPatternScope('all'); state.activeOverlay = null; }
+                else if (itemId === 'rLdr') { reloadPatternScope('rhythm'); state.activeOverlay = null; }
+                else if (itemId === 'rLdb') { reloadPatternScope('bass'); state.activeOverlay = null; }
+                else state.activeOverlay = { mode: 'menuVal' };
+              } else if (ov.mode === 'menuVal') {
+                const itemId = MENU_ITEMS[state.menuIdx].id;
+                if (itemId === 'COPY') {
+                  state.patterns[state.copyDest] = cloneDeep(p);
+                  saveToLocalStorage(true); setTempDisplay('donE');
+                  showToast(`Copied pattern to Bank ${Math.floor(state.copyDest / 16) + 1}-${(state.copyDest % 16) + 1}`);
+                } else if (itemId === 'CPYr') {
+                  const dst = state.patterns[state.copyDest];
+                  dst.rhythm = cloneDeep(p.rhythm); dst.rhythmAccent = cloneDeep(p.rhythmAccent); dst.rhythmLast = p.rhythmLast;
+                  saveToLocalStorage(true); setTempDisplay('donE');
+                  showToast(`Copied rhythm to Bank ${Math.floor(state.copyDest / 16) + 1}-${(state.copyDest % 16) + 1}`);
+                } else if (itemId === 'CPYb') {
+                  const dst = state.patterns[state.copyDest];
+                  dst.bass = cloneDeep(p.bass); dst.bassLast = p.bassLast;
+                  saveToLocalStorage(true); setTempDisplay('donE');
+                  showToast(`Copied bass to Bank ${Math.floor(state.copyDest / 16) + 1}-${(state.copyDest % 16) + 1}`);
+                }
+                state.activeOverlay = { mode: 'menu' };
+              } else if (ov.mode === 'write') {
+                saveToLocalStorage(true);
+                state.activeOverlay = null;
+                setTempDisplay('donE');
+                showToast(state.writeScope === 'Ptn' ? 'Pattern saved' : 'All 64 patterns saved');
+              } else if (ov.mode === 'resetConfirm') {
+                state.patterns = buildFactoryPatterns();
+                state.globals = createDefaultGlobals();
+                refreshAudioParams(true);
+                saveToLocalStorage(true);
+                state.activeOverlay = null;
+                setTempDisplay('donE');
+                showToast('Factory presets restored');
+              } else {
+                state.activeOverlay = null;
+              }
+            }
+            break;
+          case 2: state.activeOverlay = { mode: 'shuffle' }; break;
+          case 3: state.activeOverlay = { mode: 'last' }; break;
+          case 4: state.page = 0; setTempDisplay('1-16', 450); break;
+          case 5: // STEP 17-32 (auto-doubles 1-16 if length <= 16!)
+            state.page = 1;
+            if (p.rhythmLast <= 16) {
+              RHYTHM_INSTS.forEach(i => {
+                for (let k = 0; k < 16; k++) p.rhythm[i][k + 16] = cloneDeep(p.rhythm[i][k]);
+              });
+              for (let k = 0; k < 16; k++) p.rhythmAccent[k + 16] = p.rhythmAccent[k];
+              p.rhythmLast = 32;
+            }
+            if (p.bassLast <= 16) {
+              for (let k = 0; k < 16; k++) p.bass[k + 16] = cloneDeep(p.bass[k]);
+              p.bassLast = 32;
+            }
+            setTempDisplay('1732', 450);
+            showToast('Page 2 (17–32) active — copied 1–16');
+            break;
+          case 6: state.fillQueued = true; setTempDisplay('FiLL', 550); break;
+          case 7: state.activeOverlay = { mode: 'fillPtn' }; break;
+          case 8: { // Random Rhythm
+            const len = p.rhythmLast;
+            for (let i = 0; i < len; i++) {
+              p.rhythm.bd[i].on = (i % 4 === 0) || (Math.random() < 0.14);
+              p.rhythm.sd[i].on = (i % 8 === 4) || (Math.random() < 0.12);
+              p.rhythm.cp[i].on = (i % 8 === 4 && Math.random() < 0.7);
+              p.rhythm.tom[i].on = Math.random() < 0.16;
+              p.rhythm.ch[i].on = Math.random() < 0.62;
+              p.rhythm.oh[i].on = (i % 4 === 2 && Math.random() < 0.55);
+              p.rhythm.ch[i].sub = (p.rhythm.ch[i].on && Math.random() < 0.12) ? '1_2' : 'OFF';
+              p.rhythmAccent[i] = (i % 4 === 0 && Math.random() < 0.45);
+            }
+            setTempDisplay('rndr', 600);
+            showToast('Generated random rhythm pattern');
+            break;
+          }
+          case 9: { // Random Bass (acid minor pentatonic!)
+            const scale = [0, 3, 5, 7, 10, 12];
+            const root = 33 + Math.floor(Math.random() * 6);
+            for (let i = 0; i < p.bassLast; i++) {
+              const on = Math.random() < 0.62;
+              p.bass[i] = {
+                on,
+                note: root + scale[Math.floor(Math.random() * scale.length)],
+                accent: on && Math.random() < 0.35,
+                slide: on && Math.random() < 0.28,
+                tie: false,
+                prob: 100
+              };
+            }
+            setTempDisplay('rndb', 600);
+            showToast('Generated random TB-303 bassline');
+            break;
+          }
+          case 10: // Clear ALL
+            state.patterns[getCurrentPatternIndex()] = createEmptyPattern(p.fillPtn);
+            setTempDisplay('CLrA', 600);
+            showToast('Cleared full pattern');
+            break;
+          case 11: // Clear Selected Inst
+            if (state.selectedInst === 'bass') {
+              p.bass.forEach(s => { s.on = false; s.accent = false; s.slide = false; s.tie = false; });
+            } else {
+              p.rhythm[state.selectedInst].forEach(s => { s.on = false; s.sub = 'OFF'; });
+            }
+            setTempDisplay('CLrI', 600);
+            showToast(`Cleared ${INST_UPPER[state.selectedInst]} track`);
+            break;
+          case 12: state.activeOverlay = { mode: 'delay' }; break;
+          case 13: state.activeOverlay = { mode: 'reverb' }; break;
+          case 14: state.activeOverlay = { mode: 'menu' }; break;
+          case 15: state.activeOverlay = { mode: 'write' }; break;
+        }
+        state.shiftLocked = false;
+        refreshAllUI();
+      }
+
+      function handleStepPress(stepIdx) {
+        if (!state.powered) return;
+        ensureAudio();
+        const p = getCurrentPattern();
+        const absIdx = stepIdx + state.page * 16;
+
+        // 1. SHIFT + Step
+        if (isShiftActive()) {
+          executeShiftStepFunction(stepIdx);
+          return;
+        }
+
+        // 2. PATTERN held + Step shortcuts
+        if (state.patternHeld) {
+          state.patternComboUsed = true;
+          if (stepIdx <= 3) {
+            state.currentBank = stepIdx;
+            setTempDisplay(`b. ${stepIdx + 1}`, 650);
+            showToast(`Bank ${stepIdx + 1} selected`);
+          } else if (stepIdx === 9) {
+            state.menuIdx = MENU_ITEMS.findIndex(m => m.id === 'OdOn');
+            state.activeOverlay = { mode: 'menuVal' };
+            showToast(`Overdrive On/Off for ${INST_UPPER[state.selectedInst]}`);
+          } else if (stepIdx === 10) {
+            state.globals.bassWave = state.globals.bassWave === 'SAW' ? 'Sqr' : 'SAW';
+            setTempDisplay(state.globals.bassWave === 'Sqr' ? 'Sqr ' : 'SAw ', 650);
+            showToast(`TB-303 Bass Wave: ${state.globals.bassWave}`);
+          } else if (stepIdx === 11) {
+            state.menuIdx = MENU_ITEMS.findIndex(m => m.id === 'SC');
+            state.activeOverlay = { mode: 'menuVal' };
+            showToast('Sidechain Depth (OFF, 1–50 depth, 51–100 sustain)');
+          } else if (stepIdx === 13) reloadPatternScope('rhythm');
+          else if (stepIdx === 14) reloadPatternScope('bass');
+          else if (stepIdx === 15) reloadPatternScope('all');
+          refreshAllUI();
+          return;
+        }
+
+        // 3. KYBD held + Step shortcut
+        if (state.kybdHeld && !state.kybdStepEdit) {
+          state.kybdComboUsed = true;
+          if (stepIdx === 15) {
+            const st = p.bass[state.kybdEditStep];
+            st.tie = !st.tie;
+            if (st.tie) st.on = false;
+            setTempDisplay(st.tie ? 'tIE ' : 'OFF ', 500);
+          } else {
+            state.kybdStepEdit = true;
+            state.kybdEditStep = absIdx % p.bassLast;
+            state.selectedInst = 'bass';
+            setTempDisplay(`St.${String(state.kybdEditStep + 1).padStart(2, ' ')}`, 650);
+          }
+          refreshAllUI();
+          return;
+        }
+
+        // 4. Step Loop Mode
+        if (state.stepLoopMode) {
+          if (state.stepLoopSteps.has(absIdx)) state.stepLoopSteps.delete(absIdx);
+          else state.stepLoopSteps.add(absIdx);
+          refreshAllUI();
+          return;
+        }
+
+        // 5. Fill Pattern selection overlay
+        if (state.activeOverlay && state.activeOverlay.mode === 'fillPtn') {
+          p.fillPtn = stepIdx;
+          state.activeOverlay = null;
+          setTempDisplay(`F.${String(stepIdx + 1).padStart(2, ' ')}`, 600);
+          refreshAllUI();
+          return;
+        }
+
+        // 6. PATTERN mode (select / queue pattern)
+        if (state.patternMode) {
+          if (state.playing) {
+            state.queuedPattern = state.currentBank * 16 + stepIdx;
+            setTempDisplay(`q.${state.currentBank + 1}${String(stepIdx + 1).padStart(2, '0')}`.slice(0, 4), 700);
+            showToast(`Queued Pattern ${state.currentBank + 1}-${String(stepIdx + 1).padStart(2, '0')}`);
+          } else {
+            state.currentPtnInBank = stepIdx;
+            sendMidiPcOut(getCurrentPatternIndex());
+            setTempDisplay(`P${state.currentBank + 1}.${String(stepIdx + 1).padStart(2, '0')}`, 600);
+          }
+          state.patternMode = false;
+          refreshAllUI();
+          return;
+        }
+
+        // 7. Holding a rhythm instrument + Step = cycle sub-step / flam!
+        if (state.heldInst && RHYTHM_INSTS.includes(state.heldInst)) {
+          state.heldInstUsedCombo = true;
+          const st = p.rhythm[state.heldInst][absIdx];
+          st.on = true;
+          st.sub = SUB_STEP_MODES[(SUB_STEP_MODES.indexOf(st.sub) + 1) % SUB_STEP_MODES.length];
+          setTempDisplay(st.sub === 'OFF' ? 'S.1 ' : st.sub, 550);
+          refreshAllUI();
+          return;
+        }
+
+        // 8. Live KYBD mode (or KYBD Step Edit)
+        if (state.kybdMode || state.kybdStepEdit) {
+          if (stepIdx === 13) { // OCT-
+            state.kybdOctave = clamp(state.kybdOctave - 1, 0, 5);
+            setTempDisplay(`OC.${state.kybdOctave} `, 450);
+            return;
+          }
+          if (stepIdx === 14) { // OCT+
+            state.kybdOctave = clamp(state.kybdOctave + 1, 0, 5);
+            setTempDisplay(`OC.${state.kybdOctave} `, 450);
+            return;
+          }
+          if (stepIdx === 15) { // SLIDE
+            const st = p.bass[state.kybdEditStep];
+            st.slide = !st.slide;
+            setTempDisplay(st.slide ? 'SL.On' : 'SL.OF', 450);
+            refreshAllUI();
+            return;
+          }
+          const midi = 12 + state.kybdOctave * 12 + stepIdx;
+          triggerBassNote(audioCtx.currentTime, midi, 0.25, state.accentMode, false, !state.kybdStepEdit);
+          sendMidiBassOut(midi, state.accentMode ? 120 : 96, 0.24);
+          if (state.kybdStepEdit) {
+            const st = p.bass[state.kybdEditStep];
+            st.on = true; st.tie = false; st.note = midi; st.accent = state.accentMode;
+            state.kybdEditStep = (state.kybdEditStep + 1) % p.bassLast;
+            refreshAllUI();
+          } else if (state.recording && state.playing) {
+            const bIdx = state.bassStep % p.bassLast;
+            p.bass[bIdx] = { ...p.bass[bIdx], on: true, tie: false, note: midi, accent: state.accentMode };
+            refreshAllUI();
+          }
+          return;
+        }
+
+        // 9. Accent Mode for Rhythm
+        if (state.accentMode && state.selectedInst !== 'bass') {
+          p.rhythmAccent[absIdx] = !p.rhythmAccent[absIdx];
+          refreshAllUI();
+          return;
+        }
+
+        // 10. Normal Step Toggle
+        if (state.selectedInst === 'bass') {
+          const st = p.bass[absIdx];
+          if (state.accentMode) st.accent = !st.accent;
+          else {
+            st.on = !st.on;
+            if (st.on) {
+              st.tie = false;
+              triggerBassNote(audioCtx.currentTime, st.note, 0.18, st.accent, false, false);
+            }
+          }
+        } else {
+          const st = p.rhythm[state.selectedInst][absIdx];
+          st.on = !st.on;
+          if (st.on) triggerInstrumentSound(state.selectedInst, audioCtx.currentTime, st.vel, p.rhythmAccent[absIdx]);
+        }
+        refreshAllUI();
+      }
+
+      // -------------------- INSTRUMENT BUTTON HANDLER --------------------
+      function handleInstrumentPress(inst) {
+        if (!state.powered) return;
+        ensureAudio();
+
+        if (isShiftActive()) {
+          state.globals.mutes[inst] = !state.globals.mutes[inst];
+          refreshAudioParams(false);
+          setTempDisplay(state.globals.mutes[inst] ? 'MUtE' : 'UnMt', 600);
+          state.shiftLocked = false;
+          refreshAllUI();
+          return;
+        }
+
+        // Menu target selection when editing per-part menu item
+        if (state.activeOverlay && state.activeOverlay.mode === 'menuVal') {
+          const id = MENU_ITEMS[state.menuIdx].id;
+          if (id === 'MUtE') {
+            state.globals.mutes[inst] = !state.globals.mutes[inst];
+            refreshAudioParams(false); refreshAllUI(); return;
+          }
+          if (id === 'SCdG') {
+            state.scTarget = inst;
+            setTempDisplay(INST_SHORT[inst], 450);
+            refreshAllUI(); return;
+          }
+          if (['OdOn', 'OdLv', 'GAIn', 'tUnE', 'dECY', 'PAn'].includes(id)) {
+            state.selectedInst = inst;
+            refreshAllUI(); return;
+          }
+        }
+
+        state.selectedInst = inst;
+        if (inst === 'bass') {
+          if (!state.kybdMode) triggerBassNote(audioCtx.currentTime, 36 + (state.kybdOctave - 2) * 12, 0.22, state.accentMode, false, false);
+        } else {
+          triggerInstrumentSound(inst, audioCtx.currentTime, 108, state.accentMode);
+          // Live pad recording while REC + PLAY!
+          if (state.recording && state.playing) {
+            const p = getCurrentPattern();
+            p.rhythm[inst][state.rhythmStep % p.rhythmLast].on = true;
+          }
+        }
+        refreshAllUI();
+      }
+
+      // -------------------- REFRESH UI --------------------
+      function refreshAllUI() {
+        const p = getCurrentPattern();
+        const g = state.globals;
+        const chassis = $('t8Chassis');
+        if (chassis) chassis.classList.toggle('powered-off', !state.powered);
+        if ($('powerLed')) $('powerLed').classList.toggle('on', state.powered);
+
+        if ($('btnShift')) $('btnShift').className = `hw-btn ${isShiftActive() ? 'led-amber' : ''}`;
+        if ($('btnPattern')) $('btnPattern').className = `hw-btn ${state.stepLoopMode ? 'blink-green led-green' : (state.patternMode || state.patternHeld ? 'led-green' : '')}`;
+        if ($('btnPlay')) $('btnPlay').className = `hw-btn ${state.playing ? 'led-green' : ''}`;
+        if ($('btnRec')) $('btnRec').className = `hw-btn ${state.recording ? (state.playing ? 'led-red' : 'blink-red led-red') : ''}`;
+        if ($('btnKybd')) $('btnKybd').className = `hw-btn ${state.kybdStepEdit ? 'blink-green led-green' : (state.kybdMode ? 'led-green' : '')}`;
+        if ($('btnAccent')) $('btnAccent').className = `hw-btn ${state.accentMode ? 'led-amber' : ''}`;
+        if ($('btnBdDecay')) $('btnBdDecay').className = `hw-btn ${state.bdDecayEdit ? 'led-amber' : ''}`;
+        if ($('btnSdDecay')) $('btnSdDecay').className = `hw-btn ${state.sdDecayEdit ? 'led-amber' : ''}`;
+
+        const anyOd = INST_LIST.some(i => g.odOn[i]);
+        if ($('btnQuickOD')) $('btnQuickOD').className = `hw-btn mini ${anyOd ? 'led-amber' : ''}`;
+        if ($('btnQuickSC')) $('btnQuickSC').className = `hw-btn mini ${g.scDepth > 0 ? 'led-green' : ''}`;
+
+        if ($('btnCpTxt')) $('btnCpTxt').textContent = g.clapSound === 'CP' ? 'CLAP' : (g.clapSound === 'hnt' ? 'N.TOM' : 'H.TOM');
+        if ($('btnTomTxt')) $('btnTomTxt').textContent = g.tomSound === 'tON2' ? 'TOM 2' : 'TOM';
+
+        INST_LIST.forEach(inst => {
+          const btn = document.querySelector(`.hw-btn[data-inst="${inst}"]`);
+          if (!btn) return;
+          btn.classList.remove('led-green', 'led-green-dim', 'is-muted');
+          if (!state.powered) return;
+          if (g.mutes[inst]) btn.classList.add('is-muted');
+          else if (state.selectedInst === inst) btn.classList.add('led-green');
+          else btn.classList.add('led-green-dim');
+        });
+
+        if ($('hudPattern')) $('hudPattern').textContent = `${state.currentBank + 1}-${String(state.currentPtnInBank + 1).padStart(2, '0')}`;
+        if ($('hudInst')) $('hudInst').textContent = INST_UPPER[state.selectedInst];
+        const maxL = state.selectedInst === 'bass' ? p.bassLast : p.rhythmLast;
+        if ($('hudPage')) $('hudPage').textContent = `${state.page === 0 ? '1-16' : '17-32'} / ${maxL}`;
+        const flags = [g.bassWave === 'Sqr' ? 'SQR' : 'SAW'];
+        if (g.clapSound !== 'CP') flags.push(g.clapSound.toUpperCase());
+        if (g.tomSound === 'tON2') flags.push('606T');
+        if (g.rhythmScale !== '16') flags.push(g.rhythmScale);
+        if (anyOd) flags.push('OD');
+        if (g.scDepth > 0) flags.push('SC');
+        if (g.bassTriplet) flags.push('TRP');
+        if ($('hudFx')) $('hudFx').textContent = flags.join(' · ');
+
+        if ($('seqModeCaption')) {
+          $('seqModeCaption').textContent = state.kybdStepEdit
+            ? `BASS STEP EDIT • STEP ${state.kybdEditStep + 1} • KEYS ENTER NOTES (14/15 OCT, 16 SLIDE)`
+            : state.kybdMode
+            ? `LIVE TB-303 KEYBOARD • OCT ${state.kybdOctave} • KEYS 1–13 PLAY NOTES`
+            : state.patternMode
+            ? `PATTERN SELECT (BANK ${state.currentBank + 1}) • TAP STEP 1–16`
+            : state.stepLoopMode
+            ? 'STEP LOOP ACTIVE • TAP STEPS TO LOOP (SHIFT+EXIT TO LEAVE)'
+            : 'STEP SEQUENCER • HOLD INST + STEP = SUB-STEP • HOLD STEP + VALUE = PROB / NOTE';
+        }
+
+        updateAllKnobsVisual();
+        updateStepLeds();
+        updateLedDisplay();
+        renderMenuInspector();
+      }
+
+      // -------------------- COLLAPSIBLE v1.02 MENU INSPECTOR --------------------
+      function renderMenuInspector() {
+        const drawer = $('menuDrawer');
+        if (!drawer || drawer.classList.contains('hidden')) return;
+        const inst = state.selectedInst;
+        const g = state.globals;
+        const modelStr = inst === 'cp'
+          ? (g.clapSound === 'CP' ? 'TR-808 Clap' : g.clapSound === 'hnt' ? 'Noise Tom' : 'TR-606 High Tom')
+          : inst === 'tom'
+          ? (g.tomSound === 'tON2' ? 'TR-606 Low Tom' : 'TR-808 Low Tom')
+          : REAL_INST_MODELS[inst];
+        if ($('menuActiveInstLbl')) {
+          $('menuActiveInstLbl').textContent = `${INST_UPPER[inst]} (${modelStr}) • SCdG Target: ${state.scTarget.toUpperCase()}`;
+        }
+        if ($('scTargetFxBtn')) {
+          $('scTargetFxBtn').className = `px-2 py-1 rounded text-[10px] font-bold border ${state.scTarget === 'fx' ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-800 border-slate-700 text-slate-300'}`;
+        }
+        if ($('scTargetUsbBtn')) {
+          $('scTargetUsbBtn').className = `px-2 py-1 rounded text-[10px] font-bold border ${state.scTarget === 'usb' ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-800 border-slate-700 text-slate-300'}`;
+        }
+
+        const grid = $('menuInspectorGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        MENU_ITEMS.forEach((item, idx) => {
+          const card = document.createElement('div');
+          const isAct = state.activeOverlay && (state.activeOverlay.mode === 'menu' || state.activeOverlay.mode === 'menuVal') && state.menuIdx === idx;
+          card.className = `menu-grid-item ${isAct ? 'active-item' : ''}`;
+          const valStr = getMenuDisplayVal(item.id).trim();
+          const isAction = ['rLod', 'rLdr', 'rLdb', 'COPY', 'CPYr', 'CPYb', 'rSt'].includes(item.id);
+          card.innerHTML = `
+            <div class="flex items-center justify-between gap-1">
+              <span style="font-family:var(--font-mono); font-weight:700; color:#34d399; font-size:11px;">${item.id}</span>
+              <div class="flex items-center gap-1">
+                ${isAction
+                  ? `<button type="button" data-act="go" class="menu-val-btn">${item.id.startsWith('CPY') ? valStr : 'RUN'}</button>`
+                  : `<button type="button" data-act="dec" class="menu-val-btn" style="padding:2px 6px;">−</button>
+                     <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:#fff; min-width:38px; text-align:center;">${valStr}</span>
+                     <button type="button" data-act="inc" class="menu-val-btn" style="padding:2px 6px;">+</button>`}
+              </div>
+            </div>
+            <div style="font-size:9.5px; color:#94a3b8; line-height:1.25;">${item.desc}</div>
+          `;
+          card.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+              ensureAudio();
+              const act = btn.dataset.act;
+              const mult = e.shiftKey ? 5 : 1;
+              if (act === 'dec') adjustMenuVal(item.id, -1 * mult);
+              else if (act === 'inc') adjustMenuVal(item.id, 1 * mult);
+              else if (act === 'go') {
+                if (item.id === 'rLod') reloadPatternScope('all');
+                else if (item.id === 'rLdr') reloadPatternScope('rhythm');
+                else if (item.id === 'rLdb') reloadPatternScope('bass');
+                else if (item.id === 'rSt') {
+                  state.menuIdx = idx;
+                  state.activeOverlay = { mode: 'resetConfirm' };
+                  showToast('Press SHIFT+ENTER (S) to confirm Factory Reset, SHIFT+EXIT (Z) to cancel');
+                } else {
+                  state.menuIdx = idx;
+                  state.activeOverlay = { mode: 'menuVal' };
+                  showToast(`Turn VALUE to pick destination for ${item.id}, then SHIFT+ENTER`);
+                }
+                refreshAllUI();
+              }
+            });
+          });
+          grid.appendChild(card);
+        });
+      }
+
+      // -------------------- HARDWARE BUTTON BINDINGS --------------------
+      function bindHardwareButtons() {
+        $('powerBtn').addEventListener('click', () => {
+          state.powered = !state.powered;
+          if (!state.powered) stopPlayback();
+          else setTempDisplay('t-8 ', 750);
+          refreshAudioParams(false);
+          refreshAllUI();
+        });
+
+        $('masterVolSlider').addEventListener('input', (e) => {
+          state.globals.masterVol = Number(e.target.value);
+          refreshAudioParams(false);
+        });
+
+        $('btnShift').addEventListener('click', () => {
+          if (!state.powered) return;
+          state.shiftLocked = !state.shiftLocked;
+          refreshAllUI();
+        });
+
+        // PATTERN: Hold + step = bank/shortcut; short press = pattern select; SHIFT = step loop
+        const patBtn = $('btnPattern');
+        patBtn.addEventListener('pointerdown', (e) => {
+          if (!state.powered) return;
+          e.preventDefault();
+          if (isShiftActive()) {
+            state.stepLoopMode = !state.stepLoopMode;
+            state.stepLoopSteps.clear();
+            state.shiftLocked = false;
+            setTempDisplay(state.stepLoopMode ? 'LP  ' : 'OFF ', 600);
+            refreshAllUI();
+            return;
+          }
+          state.patternHeld = true;
+          state.patternComboUsed = false;
+          refreshAllUI();
+        });
+        const relPat = () => {
+          if (!state.patternHeld) return;
+          state.patternHeld = false;
+          if (!state.patternComboUsed) {
+            state.patternMode = !state.patternMode;
+            state.kybdMode = false;
+            state.activeOverlay = null;
+          }
+          refreshAllUI();
+        };
+        patBtn.addEventListener('pointerup', relPat);
+        patBtn.addEventListener('pointerleave', relPat);
+        patBtn.addEventListener('pointercancel', relPat);
+
+        $('btnPlay').addEventListener('click', () => {
+          if (!state.powered) return;
+          if (state.playing) stopPlayback();
+          else startPlayback();
+        });
+
+        $('btnRec').addEventListener('click', () => {
+          if (!state.powered) return;
+          state.recording = !state.recording;
+          if (!state.playing && state.kybdMode && state.recording) {
+            state.kybdStepEdit = true;
+            state.selectedInst = 'bass';
+          } else if (!state.recording) {
+            state.kybdStepEdit = false;
+          }
+          refreshAllUI();
+        });
+
+        $('btnBdDecay').addEventListener('click', () => {
+          state.bdDecayEdit = !state.bdDecayEdit;
+          refreshAllUI();
+        });
+        $('btnSdDecay').addEventListener('click', () => {
+          state.sdDecayEdit = !state.sdDecayEdit;
+          refreshAllUI();
+        });
+
+        // KYBD
+        const kybdBtn = $('btnKybd');
+        kybdBtn.addEventListener('pointerdown', (e) => {
+          if (!state.powered) return;
+          e.preventDefault();
+          state.kybdHeld = true;
+          state.kybdComboUsed = false;
+        });
+        const relKybd = () => {
+          if (!state.kybdHeld) return;
+          state.kybdHeld = false;
+          if (!state.kybdComboUsed) {
+            state.kybdMode = !state.kybdMode;
+            if (!state.kybdMode) { state.kybdStepEdit = false; releaseLiveBass(); }
+            else { state.selectedInst = 'bass'; state.patternMode = false; }
+          }
+          refreshAllUI();
+        };
+        kybdBtn.addEventListener('pointerup', relKybd);
+        kybdBtn.addEventListener('pointerleave', relKybd);
+        kybdBtn.addEventListener('pointercancel', relKybd);
+
+        // ACCENT
+        $('btnAccent').addEventListener('click', () => {
+          if (!state.powered) return;
+          if (state.activeOverlay && state.activeOverlay.mode === 'menuVal' && MENU_ITEMS[state.menuIdx].id === 'SCdG') {
+            state.scTarget = isShiftActive() ? 'usb' : 'fx';
+            setTempDisplay(state.scTarget === 'usb' ? 'USB ' : 'FX  ', 550);
+            refreshAllUI();
+            return;
+          }
+          if (state.kybdStepEdit) {
+            const st = getCurrentPattern().bass[state.kybdEditStep];
+            st.accent = !st.accent;
+            setTempDisplay(st.accent ? 'A.On' : 'A.OF', 450);
+            refreshAllUI();
+            return;
+          }
+          if (state.heldStep !== null) {
+            state.heldStepModified = true;
+            if (state.selectedInst === 'bass') {
+              const order = ['note', 'acc', 'sld', 'tie'];
+              state.heldStepEditMode = order[(order.indexOf(state.heldStepEditMode) + 1) % order.length];
+              setTempDisplay(state.heldStepEditMode === 'acc' ? 'ACC ' : state.heldStepEditMode === 'sld' ? 'SLd ' : state.heldStepEditMode === 'tie' ? 'tIE ' : 'notE', 550);
+            } else {
+              state.heldStepEditMode = state.heldStepEditMode === 'prob' ? 'vel' : 'prob';
+              setTempDisplay(state.heldStepEditMode === 'vel' ? 'vEL ' : 'Prob', 550);
+            }
+            return;
+          }
+          state.accentMode = !state.accentMode;
+          refreshAllUI();
+        });
+
+        // Quick OD / SC toggles
+        $('btnQuickOD').addEventListener('click', () => {
+          if (!state.powered) return;
+          ensureAudio();
+          const inst = state.selectedInst;
+          state.globals.odOn[inst] = !state.globals.odOn[inst];
+          refreshAudioParams(false);
+          setTempDisplay(state.globals.odOn[inst] ? 'Od.On' : 'Od.OF', 650);
+          showToast(`${INST_UPPER[inst]} Overdrive ${state.globals.odOn[inst] ? 'ON' : 'OFF'}`);
+          refreshAllUI();
+        });
+        $('btnQuickSC').addEventListener('click', () => {
+          if (!state.powered) return;
+          ensureAudio();
+          state.globals.scDepth = state.globals.scDepth > 0 ? 0 : 38;
+          refreshAudioParams(false);
+          setTempDisplay(state.globals.scDepth > 0 ? `SC${String(state.globals.scDepth).padStart(2, ' ')}` : 'SC.OF', 650);
+          showToast(`Sidechain ${state.globals.scDepth > 0 ? 'ON (' + state.globals.scDepth + ')' : 'OFF'}`);
+          refreshAllUI();
+        });
+
+        // Instrument buttons (holdable for sub-steps / pattern shift)
+        document.querySelectorAll('.hw-btn[data-inst]').forEach(btn => {
+          const inst = btn.dataset.inst;
+          btn.addEventListener('pointerdown', (e) => {
+            if (!state.powered) return;
+            e.preventDefault();
+            state.heldInst = inst;
+            state.heldInstUsedCombo = false;
+            handleInstrumentPress(inst);
+          });
+          const endInst = () => {
+            if (state.heldInst === inst) state.heldInst = null;
+          };
+          btn.addEventListener('pointerup', endInst);
+          btn.addEventListener('pointerleave', endInst);
+          btn.addEventListener('pointercancel', endInst);
+        });
+      }
+
+      // -------------------- FULL KEYBOARD MAPPING --------------------
+      const KEY_TO_STEP = {
+        z: 0, s: 1, x: 2, d: 3, c: 4, v: 5, g: 6, b: 7,
+        h: 8, n: 9, j: 10, m: 11, ',': 12, '.': 13, '/': 14, ';': 15
+      };
+      const KEY_TO_INST = { q: 'bd', w: 'sd', e: 'cp', r: 'tom', t: 'ch', y: 'oh', u: 'bass' };
+
+      function bindKeyboard() {
+        window.addEventListener('keydown', (e) => {
+          if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+          const k = e.key.toLowerCase();
+
+          if (e.key === 'Shift') {
+            state.shiftHeldKey = true;
+            refreshAllUI();
+            return;
+          }
+          if (e.repeat && !['arrowleft', 'arrowright', 'arrowup', 'arrowdown', '[', ']', '9', '0', '-', '='].includes(k)) return;
+
+          if (e.code === 'Space') {
+            e.preventDefault();
+            if (state.playing) stopPlayback(); else startPlayback();
+            return;
+          }
+          if (k === 'i') { state.shiftLocked = !state.shiftLocked; refreshAllUI(); return; }
+          if (k === 'o') { state.patternMode = !state.patternMode; state.kybdMode = false; refreshAllUI(); return; }
+          if (k === 'p') { $('btnRec').click(); return; }
+          if (k === 'k') {
+            state.kybdMode = !state.kybdMode;
+            if (state.kybdMode) { state.selectedInst = 'bass'; state.patternMode = false; }
+            else { state.kybdStepEdit = false; releaseLiveBass(); }
+            refreshAllUI();
+            return;
+          }
+          if (k === 'l') { $('btnAccent').click(); return; }
+          if (k === '1') { state.bdDecayEdit = !state.bdDecayEdit; refreshAllUI(); return; }
+          if (k === '2') { state.sdDecayEdit = !state.sdDecayEdit; refreshAllUI(); return; }
+
+          if (KEY_TO_INST[k]) {
+            state.heldInst = KEY_TO_INST[k];
+            handleInstrumentPress(KEY_TO_INST[k]);
+            return;
+          }
+
+          if (Object.prototype.hasOwnProperty.call(KEY_TO_STEP, k)) {
+            if (k === '/') e.preventDefault();
+            const step = KEY_TO_STEP[k];
+            state.heldStep = step;
+            handleStepPress(step);
+            return;
+          }
+
+          // Value encoder & TB-303 live knob shortcuts
+          if (k === 'arrowright' || k === 'arrowup') { e.preventDefault(); adjustEncoderDelta(1); return; }
+          if (k === 'arrowleft' || k === 'arrowdown') { e.preventDefault(); adjustEncoderDelta(-1); return; }
+          if (k === '[') { state.globals.bassCutoff = clamp(state.globals.bassCutoff - 4, 0, 127); refreshAudioParams(false); updateAllKnobsVisual(); setTempDisplay(`C.${String(state.globals.bassCutoff).padStart(2, ' ')}`, 400); return; }
+          if (k === ']') { state.globals.bassCutoff = clamp(state.globals.bassCutoff + 4, 0, 127); refreshAudioParams(false); updateAllKnobsVisual(); setTempDisplay(`C.${String(state.globals.bassCutoff).padStart(2, ' ')}`, 400); return; }
+          if (k === '9') { state.globals.bassReso = clamp(state.globals.bassReso - 4, 0, 127); refreshAudioParams(false); updateAllKnobsVisual(); setTempDisplay(`r.${String(state.globals.bassReso).padStart(2, ' ')}`, 400); return; }
+          if (k === '0') { state.globals.bassReso = clamp(state.globals.bassReso + 4, 0, 127); refreshAudioParams(false); updateAllKnobsVisual(); setTempDisplay(`r.${String(state.globals.bassReso).padStart(2, ' ')}`, 400); return; }
+          if (k === '-') { state.globals.bassEnvMod = clamp(state.globals.bassEnvMod - 4, 0, 127); refreshAudioParams(false); updateAllKnobsVisual(); setTempDisplay(`E.${String(state.globals.bassEnvMod).padStart(2, ' ')}`, 400); return; }
+          if (k === '=') { state.globals.bassEnvMod = clamp(state.globals.bassEnvMod + 4, 0, 127); refreshAudioParams(false); updateAllKnobsVisual(); setTempDisplay(`E.${String(state.globals.bassEnvMod).padStart(2, ' ')}`, 400); return; }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          const k = e.key.toLowerCase();
+          if (e.key === 'Shift') {
+            state.shiftHeldKey = false;
+            refreshAllUI();
+          }
+          if (KEY_TO_INST[k] && state.heldInst === KEY_TO_INST[k]) state.heldInst = null;
+          if (Object.prototype.hasOwnProperty.call(KEY_TO_STEP, k)) {
+            const step = KEY_TO_STEP[k];
+            if (state.heldStep === step) state.heldStep = null;
+            if (state.kybdMode && !state.kybdStepEdit && step <= 12) releaseLiveBass();
+          }
+        });
+      }
+
+      // -------------------- WEB MIDI (OFFICIAL T-8 v1.02) --------------------
+      function initMidi() {
+        const statusEl = $('midiStatus');
+        if (!navigator.requestMIDIAccess) {
+          statusEl.textContent = 'Web MIDI API is not supported in this browser (try Chrome, Edge, or Opera).';
+          return;
+        }
+        navigator.requestMIDIAccess().then((access) => {
+          state.midiAccess = access;
+          state.midiEnabled = true;
+          state.midiInputs = Array.from(access.inputs.values());
+          state.midiOutputs = Array.from(access.outputs.values());
+          statusEl.textContent = (state.midiInputs.length || state.midiOutputs.length)
+            ? `IN: ${state.midiInputs.map(i => i.name).join(', ') || 'none'} | OUT: ${state.midiOutputs.map(o => o.name).join(', ') || 'none'}`
+            : 'Web MIDI enabled — plug in a USB/TRS MIDI device and click Enable again.';
+
+          state.midiInputs.forEach(inp => {
+            inp.onmidimessage = (msg) => {
+              const data = msg.data;
+              const status = data[0];
+              if (state.globals.midiThru && state.midiOutputs.length && status < 0xF8) {
+                state.midiOutputs.forEach(out => { try { out.send(data); } catch (_) {} });
+              }
+              if (status === 0xFA && state.globals.midiSync !== 'Int') { startPlayback(); return; }
+              if (status === 0xFC && state.globals.midiSync !== 'Int') { stopPlayback(); return; }
+              const cmd = status & 0xf0;
+              const ch = (status & 0x0f) + 1;
+              const d1 = data[1], d2 = data[2];
+
+              if (cmd === 0xC0 && state.globals.rxPc && ch === state.globals.pcCh) {
+                const target = clamp(d1, 0, 63);
+                if (state.playing) state.queuedPattern = target;
+                else { state.currentBank = Math.floor(target / 16); state.currentPtnInBank = target % 16; }
+                refreshAllUI();
+                return;
+              }
+              if (cmd === 0x90 && d2 > 0) {
+                ensureAudio();
+                if (state.globals.rhythmMidiCh && ch === state.globals.rhythmMidiCh) {
+                  const map = { 35: 'bd', 36: 'bd', 38: 'sd', 40: 'sd', 48: 'cp', 50: 'cp', 39: 'cp', 41: 'tom', 43: 'tom', 45: 'tom', 47: 'tom', 42: 'ch', 44: 'ch', 46: 'oh' };
+                  if (map[d1]) triggerInstrumentSound(map[d1], audioCtx.currentTime, d2, d2 > 110);
+                } else if (state.globals.bassMidiCh && ch === state.globals.bassMidiCh && d1 >= 12 && d1 <= 96) {
+                  triggerBassNote(audioCtx.currentTime, d1, 0.25, d2 > 105, false, true);
+                }
+              } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
+                if (state.globals.bassMidiCh && ch === state.globals.bassMidiCh) releaseLiveBass();
+              }
+            };
+          });
+        }).catch(() => {
+          statusEl.textContent = 'MIDI permission denied or unavailable.';
+        });
+      }
+
+      // -------------------- REAL PCM-16 STEREO WAV RECORDER --------------------
+      function encodeWavPCM16(leftChunks, rightChunks, sampleRate) {
+        const totalLen = leftChunks.reduce((acc, c) => acc + c.length, 0);
+        const buf = new ArrayBuffer(44 + totalLen * 4);
+        const view = new DataView(buf);
+        const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + totalLen * 4, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 2, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 4, true);
+        view.setUint16(32, 4, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, totalLen * 4, true);
+        let off = 44;
+        for (let c = 0; c < leftChunks.length; c++) {
+          const L = leftChunks[c], R = rightChunks[c];
+          for (let i = 0; i < L.length; i++) {
+            const sL = clamp(L[i], -1, 1);
+            const sR = clamp(R[i], -1, 1);
+            view.setInt16(off, sL < 0 ? sL * 0x8000 : sL * 0x7FFF, true);
+            view.setInt16(off + 2, sR < 0 ? sR * 0x8000 : sR * 0x7FFF, true);
+            off += 4;
+          }
+        }
+        return new Blob([buf], { type: 'audio/wav' });
+      }
+
+      function toggleAudioRecord() {
+        const dot = $('audioRecDot');
+        const lbl = $('audioRecLbl');
+        const btn = $('toggleAudioRecBtn');
+        if (!state.wavRecording) {
+          ensureAudio();
+          if (!audioCtx || !masterGain) return;
+          state.wavLeftChunks = [];
+          state.wavRightChunks = [];
+          const proc = audioCtx.createScriptProcessor(4096, 2, 2);
+          proc.onaudioprocess = (ev) => {
+            if (!state.wavRecording) return;
+            state.wavLeftChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+            state.wavRightChunks.push(new Float32Array(ev.inputBuffer.getChannelData(1)));
+          };
+          masterGain.connect(proc);
+          proc.connect(audioCtx.destination);
+          state.wavProcessor = proc;
+          state.wavRecording = true;
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-pulse inline-block';
+          lbl.textContent = 'Stop WAV';
+          btn.classList.add('border-rose-500/60', 'text-rose-300');
+          showToast('Recording stereo 16-bit WAV output…');
+        } else {
+          state.wavRecording = false;
+          if (state.wavProcessor) {
+            try { masterGain.disconnect(state.wavProcessor); state.wavProcessor.disconnect(); } catch (_) {}
+            state.wavProcessor = null;
+          }
+          const blob = encodeWavPCM16(state.wavLeftChunks, state.wavRightChunks, audioCtx.sampleRate);
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `roland-t8-jam-${Date.now()}.wav`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+          dot.className = 'w-2 h-2 rounded-full bg-slate-500 inline-block';
+          lbl.textContent = 'Rec WAV';
+          btn.classList.remove('border-rose-500/60', 'text-rose-300');
+          showToast('Downloaded stereo 16-bit WAV file!');
+        }
+      }
+
+      // -------------------- MIX IN AUDIO PASS-THROUGH --------------------
+      function bindMixInControl() {
+        const mixBtn = $('mixInBtn');
+        const stopBtn = $('mixInStopBtn');
+        const fileInput = $('mixInFileInput');
+        const lbl = $('mixInLbl');
+        mixBtn.addEventListener('click', () => { ensureAudio(); fileInput.click(); });
+        fileInput.addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file || !audioCtx) return;
+          try {
+            const buf = await audioCtx.decodeAudioData(await file.arrayBuffer());
+            if (state.mixInSource) { try { state.mixInSource.stop(); } catch (_) {} }
+            const src = audioCtx.createBufferSource();
+            src.buffer = buf;
+            src.loop = true;
+            src.connect(mixInGain);
+            src.start();
+            state.mixInSource = src;
+            state.mixInActive = true;
+            mixBtn.classList.add('active');
+            stopBtn.classList.remove('hidden');
+            lbl.textContent = 'MIX IN ●';
+            showToast(`MIX IN looping: ${file.name} (duckable via SCdG → USB/MIX)`);
+          } catch (_) {
+            showToast('Could not decode MIX IN audio file');
+          }
+          e.target.value = '';
+        });
+        stopBtn.addEventListener('click', () => {
+          if (state.mixInSource) { try { state.mixInSource.stop(); } catch (_) {} state.mixInSource = null; }
+          state.mixInActive = false;
+          mixBtn.classList.remove('active');
+          stopBtn.classList.add('hidden');
+          lbl.textContent = 'MIX IN';
+        });
+      }
+
+      // -------------------- TOP BAR & DRAWERS --------------------
+      function bindUtilityBar() {
+        $('toggleKeysBtn').addEventListener('click', () => {
+          state.showKeyHints = !state.showKeyHints;
+          $('t8Chassis').classList.toggle('show-keys', state.showKeyHints);
+          $('toggleKeysBtn').classList.toggle('bg-emerald-500/35', state.showKeyHints);
+        });
+        $('toggleMenuBtn').addEventListener('click', () => {
+          $('menuDrawer').classList.toggle('hidden');
+          renderMenuInspector();
+        });
+        $('closeMenuBtn').addEventListener('click', () => $('menuDrawer').classList.add('hidden'));
+        $('scTargetFxBtn').addEventListener('click', () => { state.scTarget = 'fx'; refreshAllUI(); });
+        $('scTargetUsbBtn').addEventListener('click', () => { state.scTarget = 'usb'; refreshAllUI(); });
+
+        $('toggleAudioRecBtn').addEventListener('click', toggleAudioRecord);
+
+        $('toggleMidiBtn').addEventListener('click', () => $('midiDrawer').classList.toggle('hidden'));
+        $('connectMidiBtn').addEventListener('click', initMidi);
+
+        $('toggleManualBtn').addEventListener('click', () => $('manualDrawer').classList.toggle('hidden'));
+        $('closeManualBtn').addEventListener('click', () => $('manualDrawer').classList.add('hidden'));
+
+        $('exportBankBtn').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify({
+            version: '1.02',
+            globals: state.globals,
+            patterns: state.patterns
+          }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `roland-t8-bank-${Date.now()}.json`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast('Exported 64-pattern T-8 bank (.json)');
+        });
+
+        $('importBankInput').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              if (parsed && Array.isArray(parsed.patterns) && parsed.patterns.length === 64) {
+                state.patterns = parsed.patterns;
+                if (parsed.globals) state.globals = mergeGlobalsSafely(parsed.globals);
+                refreshAudioParams(true);
+                saveToLocalStorage(true);
+                refreshAllUI();
+                showToast('Imported T-8 pattern bank!');
+              } else {
+                showToast('Invalid T-8 bank file format');
+              }
+            } catch (_) {
+              showToast('Could not parse JSON bank file');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+      }
+
+      // -------------------- BULLETPROOF BOOTSTRAP --------------------
+      let booted = false;
+      function boot() {
+        if (booted) return;
+        booted = true;
+        try {
+          initLedDisplay();
+          buildSequencerDeck();
+          loadFromLocalStorage();
+          bindKnobInteractions();
+          bindHardwareButtons();
+          bindKeyboard();
+          bindMixInControl();
+          bindUtilityBar();
+          if ($('masterVolSlider')) $('masterVolSlider').value = String(state.globals.masterVol);
+          resizeScope();
+          window.addEventListener('resize', resizeScope);
+          setTempDisplay('t-8 ', 900);
+          refreshAllUI();
+          requestAnimationFrame(drawScope);
+        } catch (err) {
+          console.error('T-8 boot error:', err);
+          showToast('Boot warning: ' + (err && err.message ? err.message : 'unknown error'));
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot);
+      } else {
+        boot();
+      }
+      window.addEventListener('load', () => {
+        boot();
+        resizeScope();
+      });
+    })();
+  </script>
+</body>
+</html>
